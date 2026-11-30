@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v119";
+const VERSION = "v120";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -3212,8 +3212,10 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
     <div>
       {/* ===== 1. Les jours, qui défilent au doigt ===== */}
       <div ref={bande} className="mb-4"
-        style={{ display: "flex", gap: 6, overflowX: "auto", scrollSnapType: "x proximity",
-          WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2 }}>
+        style={{ display: "flex", gap: 6, overflowX: "auto", overflowY: "hidden", scrollSnapType: "x proximity",
+          WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2,
+          /* le doigt ne fait défiler que de gauche à droite : la page ne descend plus */
+          touchAction: "pan-x", overscrollBehavior: "contain" }}>
         {joursBande.map((k) => {
           const d2 = new Date(k + "T12:00:00");
           const n = taches.filter((t) => t.date === k);
@@ -10552,6 +10554,9 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
   const [texte, setTexte] = useState("");
   const [rech, setRech] = useState("");
   const [groupe, setGroupe] = useState("college");
+  /* collèges affichés : liste vide = tout ; "sans" = entrées sans rattachement */
+  const [voir, setVoirBrut] = useState(() => { try { return JSON.parse(localStorage.getItem("edngo-carnet-voir") || "[]"); } catch (e) { return []; } });
+  const setVoir = (l) => { setVoirBrut(l); try { localStorage.setItem("edngo-carnet-voir", JSON.stringify(l)); } catch (e) {} };
   const [deplie, setDeplie] = useState(null);
   const [edite, setEdite] = useState(null);
   const [brouillon, setBrouillon] = useState("");
@@ -10573,15 +10578,18 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
   const sectionDe = (e) => (e.qcm ? "erreurs" : e.genre === "memo" ? "memos" : e.genre === "notion" ? "notions" : "erreurs");
   const estErreur = (e) => sectionDe(e) === "erreurs";
   /* notions : celles à travailler d'abord, les maîtrisées à la fin */
-  const visibles = erreurs.filter((e) => sectionDe(e) === section)
-    .sort((a, b) => (section === "notions" ? (a.fait ? 1 : 0) - (b.fait ? 1 : 0) : 0));
-
   const colDe = (e) => {
     const it = items.find((i) => i.id === e.itemId);
     const cid = it ? it.collegeId : e.collegeId;
     if (!cid) return null;
     return colleges.find((c) => c.id === cid) || null;
   };
+  const cleCol = (e) => { const c = colDe(e); return c ? c.id : "sans"; };
+  const deLaSection = erreurs.filter((e) => sectionDe(e) === section);
+  /* un collège choisi qui n'a rien dans cette section est ignoré */
+  const actifs = voir.filter((k) => deLaSection.some((e) => cleCol(e) === k));
+  const visibles = deLaSection.filter((e) => !actifs.length || actifs.includes(cleCol(e)))
+    .sort((a, b) => (section === "notions" ? (a.fait ? 1 : 0) - (b.fait ? 1 : 0) : 0));
   const itemDe = (e) => items.find((i) => i.id === e.itemId);
 
   /* regroupement */
@@ -10882,6 +10890,43 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
               </p>
             )}
           </div>}
+
+          {/* ne voir que certains collèges */}
+          {(() => {
+            const nb = {};
+            deLaSection.forEach((e) => { const k = cleCol(e); nb[k] = (nb[k] || 0) + 1; });
+            const presents = colleges.filter((c) => nb[c.id]);
+            if (presents.length + (nb.sans ? 1 : 0) < 2) return null;
+            const bascule = (k) => setVoir(voir.includes(k) ? voir.filter((x) => x !== k) : [...voir, k]);
+            const puce = (k, nom, coul, n) => {
+              const on = actifs.includes(k);
+              return (
+                <button key={k} onClick={() => bascule(k)} className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                  style={{ borderRadius: 10, fontWeight: on ? 650 : 500, whiteSpace: "nowrap",
+                    background: on ? T.accentPale : "transparent", color: on ? T.ink : T.ink2,
+                    border: `1px solid ${on ? T.accent : T.line}` }}>
+                  {coul && <span style={{ width: 7, height: 7, borderRadius: 99, background: coul }} />}
+                  {on ? "✓ " : ""}{nom} <span style={{ color: T.ink2 }}>{n}</span>
+                </button>
+              );
+            };
+            return (
+              <div className="mb-3">
+                <div className="flex items-baseline justify-between mb-1.5">
+                  <span className="text-xs" style={{ color: T.ink2 }}>
+                    {actifs.length ? `${visibles.length} sur ${deLaSection.length} affichées` : "Afficher seulement…"}
+                  </span>
+                  {actifs.length > 0 && (
+                    <button onClick={() => setVoir([])} className="text-xs" style={{ color: T.accent, fontWeight: 600 }}>Tout afficher</button>
+                  )}
+                </div>
+                <div className="flex gap-1.5" style={{ overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2 }}>
+                  {presents.map((c) => puce(c.id, c.nom, pal(c.nom).fg, nb[c.id]))}
+                  {nb.sans ? puce("sans", "Sans rattachement", null, nb.sans) : null}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="flex flex-wrap gap-2 mb-4">
             <span className="text-xs py-2" style={{ color: T.ink2 }}>Classer par</span>
