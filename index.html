@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v131";
+const VERSION = "v133";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -3011,7 +3011,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
       if (!z) return;
       const haut = z.getBoundingClientRect().top + (window.scrollY || 0);
       const dispo = window.innerHeight - haut - 92;
-      const h = Math.max(24, Math.min(64, Math.floor((dispo - 26) / 14)));
+      const h = Math.max(38, Math.min(64, Math.floor((dispo - 26) / 14)));
       setHtDyn(h);
       setHautGrille(Math.max(340, Math.min(dispo, h * 14 + 30)));
     };
@@ -3062,11 +3062,12 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
     if (!z) return;
     const n = new Date();
     const h = n.getHours() + n.getMinutes() / 60;
+    const visibles = ((hautGrille || 600) - 26) / HT;
     let cible = 6;
-    if (jour === iso(n) && (h > 20 || h < 6)) cible = h - 1;
-    else if (duJour.length && duJour[0].debut < 6) cible = duJour[0].debut - 0.5;
+    if (jour === iso(n)) cible = visibles >= 13.5 ? (h > 20 || h < 6 ? h - 1 : 6) : Math.min(Math.max(6, h - 1.5), Math.max(6, 20.5 - visibles));
+    else if (duJour.length) cible = Math.max(Math.min(duJour[0].debut - 0.5, 6), Math.min(duJour[0].debut - 0.5, 20.5 - visibles));
     z.scrollTop = Math.max(0, Y(Math.max(hMin, cible)) - 12);
-  }, [jour, htDyn]);
+  }, [jour, htDyn, hautGrille]);
 
   const ajouter = (type, itemId, libelle) => {
     const nouveau = {
@@ -3235,7 +3236,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
       {/* seulGrille : l'accueil n'affiche que la grille horaire du jour */}
       {!seulGrille && (<>
       {/* ===== 1. Les jours, qui défilent au doigt ===== */}
-      <div ref={bande} className="mb-4"
+      <div ref={bande} className="mb-3"
         style={{ display: "flex", gap: 6, overflowX: "auto", overflowY: "hidden", scrollSnapType: "x proximity",
           WebkitOverflowScrolling: "touch", scrollbarWidth: "none", paddingBottom: 2,
           /* le doigt ne fait défiler que de gauche à droite : la page ne descend plus */
@@ -3250,7 +3251,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
           return (
             <button key={k} data-jour={k} onClick={() => { setJour(k); setCreneau(null); setSelection(null); setPrep(null); setJoursChoisis([]); }}
               className="doux flex flex-col items-center justify-center"
-              style={{ flex: "0 0 calc((100% - 36px) / 7)", minWidth: 44, height: 60, borderRadius: 14, scrollSnapAlign: "start",
+              style={{ flex: "0 0 calc((100% - 36px) / 7)", minWidth: 44, height: 52, borderRadius: 12, scrollSnapAlign: "start",
                 background: actif ? T.accent : stage ? "#231A33" : T.card,
                 border: `1px solid ${actif ? T.accent : k === aujourdhui ? T.accent : "transparent"}` }}>
               <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: premier ? 800 : 400,
@@ -3270,7 +3271,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
       {/* ===== 2. Le jour : titre, avancement, un seul menu ===== */}
       <div className="flex items-start gap-2 mb-3">
         <div className="flex-1 min-w-0">
-          <p style={{ fontFamily: serif, fontSize: 23, lineHeight: 1.15 }}>{dateLisible}</p>
+          <p style={{ fontFamily: serif, fontSize: 21, lineHeight: 1.15 }}>{dateLisible}</p>
           <div className="flex items-center gap-2 mt-1.5">
             <div className="h-1.5 rounded-full flex-1" style={{ background: "#222327", maxWidth: 220 }}>
               <div className="doux h-1.5 rounded-full" style={{ width: pct + "%", background: pct === 100 ? T.haut : T.accent }} />
@@ -3607,78 +3608,95 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
             const b = BLOCS[(t.teinte ?? 0) % BLOCS.length];
             const actif = selection === t.id;
             const enCours = glisse && glisse.id === t.id;
+            const hauteur = (t.duree || 1) * HT - 3;
+            /* bloc court : tout sur une ligne (rond, horaire, titre) ; bloc long : sur plusieurs lignes */
+            const compact = hauteur < 58;
+            const mini = hauteur < 26;
+            const N = i && (i.comp || 0) > 0 ? NIVEAUX_C[Math.min(i.comp, 4)] : null;
+            const titre = i ? `${i.numero}. ${i.titre}` : t.texte;
+            const horaire = `${hFmt(t.debut)} – ${hFmt(t.debut + (t.duree || 1))}`;
+            const rond = (
+              <span onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const cocheMaintenant = !t.fait;
+                  modifier(t.id, { fait: cocheMaintenant });
+                  /* Cocher un cours propose le panneau de compréhension, sans rien imposer. */
+                  if (cocheMaintenant && i) setNoter(t.id);
+                }}
+                className="shrink-0 flex items-center justify-center"
+                style={{ width: mini ? 15 : 19, height: mini ? 15 : 19, borderRadius: 999,
+                  border: `2px solid ${t.fait ? b.bar : b.fg}`, background: t.fait ? b.bar : "transparent",
+                  color: "#18191C", fontSize: mini ? 9 : 11, fontWeight: 800 }}>
+                {t.fait ? "✓" : ""}
+              </span>
+            );
             return (
               <div key={t.id} className="fixe"
                 style={{
-                  position: "absolute", top: Y(t.debut) + 2,
+                  position: "absolute", top: Y(t.debut) + 1.5,
                   left: `calc(58px + (100% - 68px) * ${t.col / t.nCols})`,
                   width: `calc((100% - 68px) / ${t.nCols} - 4px)`,
-                  height: (t.duree || 1) * HT - 4, borderRadius: 14,
+                  height: hauteur, borderRadius: mini ? 7 : 10,
                   background: b.bg, borderLeft: `4px solid ${b.bar}`,
                   outline: actif ? `2px solid ${b.bar}` : "none",
-                  opacity: t.fait ? 0.45 : 1, overflow: "hidden",
+                  opacity: t.fait ? 0.5 : 1, overflow: "hidden",
                   touchAction: "none", zIndex: enCours ? 4 : 2,
                   boxShadow: enCours ? "0 10px 28px rgba(0,0,0,0.5)" : "none",
                   transition: enCours ? "none" : "top 140ms ease, height 140ms ease, left 140ms ease, width 140ms ease",
                 }}>
                 <div onPointerDown={(e) => { setSelection(t.id); prendre(e, t, "debut"); }}
-                  style={{ padding: "7px 58px 7px 10px", height: "100%", cursor: "pointer", touchAction: "none" }}>
-                  <span className="flex items-start gap-2">
-                    <span onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const cocheMaintenant = !t.fait;
-                        modifier(t.id, { fait: cocheMaintenant });
-                        /* Cocher un cours ouvre le panneau de compréhension : on note
-                           à chaud, sans avoir à aller dans la grille. */
-                        if (cocheMaintenant && i) setNoter(t.id);
-                      }}
-                      className="shrink-0 flex items-center justify-center"
-                      style={{ width: 20, height: 20, borderRadius: 999, marginTop: 1,
-                        border: `2px solid ${t.fait ? b.bar : b.fg}`, background: t.fait ? b.bar : "transparent",
-                        color: "#18191C", fontSize: 11, fontWeight: 800 }}>
-                      {t.fait ? "✓" : ""}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block" style={{ fontSize: 13.5, lineHeight: 1.35, color: b.fg, fontWeight: 600,
-                        textDecoration: t.fait ? "line-through" : "none" }}>
-                        {i ? `${i.numero}. ${i.titre}` : t.texte}
+                  style={{ height: "100%", cursor: "pointer", touchAction: "none",
+                    padding: compact ? `0 ${i ? 60 : 34}px 0 8px` : `6px ${i ? 60 : 34}px 6px 10px`,
+                    display: "flex", flexDirection: compact ? "row" : "column", alignItems: compact ? "center" : "stretch",
+                    gap: compact ? 8 : 3 }}>
+                  {compact ? (
+                    <>
+                      {rond}
+                      <span className="shrink-0" style={{ fontSize: mini ? 10.5 : 12, fontWeight: 700, color: b.fg, opacity: 0.85,
+                        fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{horaire}</span>
+                      <span className="flex-1 min-w-0" style={{ fontSize: mini ? 11.5 : 13.5, fontWeight: 600, color: b.fg,
+                        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                        textDecoration: t.fait ? "line-through" : "none" }}>{titre}</span>
+                      {N && !mini && <span className="shrink-0" title={N.nom} style={{ width: 8, height: 8, borderRadius: 99, background: N.bord }} />}
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex items-center gap-2">
+                        {rond}
+                        <span style={{ fontSize: 12, fontWeight: 700, color: b.fg, opacity: 0.85, fontVariantNumeric: "tabular-nums" }}>{horaire}</span>
                       </span>
-                      {!i && t.texte === "À définir" && (
-                        <span className="block text-xs mt-0.5" style={{ color: b.fg, opacity: 0.7 }}>
-                          appuie pour choisir un item
+                      <span style={{ fontSize: 13.5, lineHeight: 1.3, fontWeight: 600, color: b.fg,
+                        textDecoration: t.fait ? "line-through" : "none",
+                        display: "-webkit-box", WebkitLineClamp: hauteur > 90 ? 3 : 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{titre}</span>
+                      {(c || N || (!i && t.texte === "À définir")) && hauteur > 80 && (
+                        <span className="flex items-center gap-1.5 flex-wrap" style={{ fontSize: 11, color: b.fg, opacity: 0.8 }}>
+                          {!i && t.texte === "À définir" ? "appuie pour choisir un item" : null}
+                          {c && t.nCols === 1 ? c.nom : null}
+                          {N && <span className="px-1.5" style={{ borderRadius: 6, background: N.bord, color: "#18191C", fontWeight: 800, fontSize: 10 }}>{N.nom}</span>}
                         </span>
                       )}
-                      {i && (i.comp || 0) > 0 && (
-                        <span className="inline-block mt-1 px-2 py-0.5" style={{
-                          borderRadius: 999, fontSize: 10, fontWeight: 800,
-                          background: NIVEAUX_C[Math.min(i.comp, 4)].bord, color: "#18191C" }}>
-                          {NIVEAUX_C[Math.min(i.comp, 4)].nom}
-                        </span>
-                      )}
-                      <span className="block text-xs mt-0.5" style={{ color: b.fg, opacity: 0.72 }}>
-                        {hFmt(t.debut)} – {hFmt(t.debut + (t.duree || 1))}{t.nCols === 1 && c ? ` · ${c.nom}` : ""}
-                      </span>
-                    </span>
-                  </span>
+                    </>
+                  )}
                 </div>
 
-                {/* poignée d'étirement */}
+                {/* poignée d'étirement : toute la largeur du bas ; la barre visible seulement sur les blocs longs */}
                 <div onPointerDown={(e) => prendre(e, t, "duree")}
-                  style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 18, touchAction: "none",
+                  style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: compact ? 8 : 14, touchAction: "none",
                     display: "flex", alignItems: "center", justifyContent: "center", cursor: "ns-resize" }}>
-                  <span style={{ width: 46, height: 4, borderRadius: 999, background: b.bar, opacity: 0.85 }} />
+                  {!compact && <span style={{ width: 34, height: 3, borderRadius: 999, background: b.bar, opacity: 0.8 }} />}
                 </div>
 
-                <div className="flex gap-1" style={{ position: "absolute", top: 4, right: 4, zIndex: 3 }}>
-                  {i && (t.duree || 1) >= 1 && (
+                <div className="flex gap-1" style={{ position: "absolute", right: 5, zIndex: 3,
+                  top: compact ? Math.max(0, (hauteur - (mini ? 18 : 24)) / 2) : 5 }}>
+                  {i && !mini && (
                     <button onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onOuvrirItem(i.id); }}
                       aria-label="Ouvrir l'item" className="flex items-center justify-center"
                       style={{ width: 24, height: 24, borderRadius: 999, background: "rgba(0,0,0,0.28)", color: b.fg, fontSize: 12 }}>↗</button>
                   )}
                   <button onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); supprimer(t.id); }}
                     aria-label="Supprimer" className="flex items-center justify-center"
-                    style={{ width: 24, height: 24, borderRadius: 999, background: "rgba(0,0,0,0.28)", color: b.fg, fontSize: 15, fontWeight: 700 }}>×</button>
+                    style={{ width: mini ? 18 : 24, height: mini ? 18 : 24, borderRadius: 999, background: "rgba(0,0,0,0.28)", color: b.fg, fontSize: mini ? 12 : 15, fontWeight: 700 }}>×</button>
                 </div>
               </div>
             );
@@ -6283,9 +6301,11 @@ function App() {
     const avant = {};
     taches.forEach((t) => (avant[t.id] = !!t.fait));
     nouvelles.forEach((t) => {
+      /* Cocher un cours note seulement qu'il a été revu aujourd'hui. Le niveau de
+         compréhension ne change que si on le choisit dans le panneau qui s'ouvre. */
       if (t.type === "item" && t.itemId && t.fait && avant[t.id] === false) {
         setItems((l) => l.map((i) => i.id === t.itemId
-          ? { ...i, tours: [...(i.tours || []), auj()], dateComp: auj(), comp: i.comp || 3 } : i));
+          ? { ...i, tours: [...(i.tours || []), auj()] } : i));
       }
     });
     setTaches(nouvelles);
