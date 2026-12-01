@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v126";
+const VERSION = "v127";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -9897,9 +9897,14 @@ Format JSON exact :
       "branches": [ { "si": "réponse courte", "alors": ["2 à 4 actions courtes"] } ] },
     { "type": "tableau", "section": "examens", "titre": "titre court", "colonnes": ["2 à 4 en-têtes"], "lignes": [["cellules courtes, une par colonne"]] }
   ],
+  "titre_en": "nom de la pathologie en anglais",
   "images": [
-    { "section": "clinique", "recherche": "termes de recherche EN ANGLAIS pour Wikimedia Commons (ex. « inferior STEMI ECG »)", "legende": "ce que l'image montre, en français, une phrase" }
-  ]
+    { "section": "examens", "imagerie": true, "recherche": "termes de recherche EN ANGLAIS pour Wikimedia Commons (ex. « inferior STEMI ECG »)", "legende": "ce que l'image montre, en français, une phrase" }
+  ],
+  "videos": [
+    { "section": "examens", "recherche": "termes EN ANGLAIS pour une vidéo Wikimedia Commons (ex. « echocardiography vegetation »)", "legende": "ce que la vidéo montre, en français" }
+  ],
+  "youtube": "recherche en français pour trouver un bon cours vidéo sur YouTube (ex. « endocardite infectieuse cours EDN »)"
 }
 3 à 6 points par section, chaque "t" en 20 mots maximum. Mets les mots essentiels entre **doubles astérisques**.
 "pourquoi" : une phrase de 15 mots maximum qui explique le mécanisme quand elle aide à comprendre, sinon "".
@@ -9907,9 +9912,15 @@ Format JSON exact :
 Ajoute dès que c'est pertinent : un arbre de décision (diagnostic ou prise en charge, 2 à 4 branches), un ou deux tableaux
 (classification, critères diagnostiques, diagnostics différentiels, examens et résultats attendus, traitements et posologies, comparaison de formes cliniques ;
 3 à 7 lignes), une cascade pour les complications. Pas de schéma inventé si rien de classique n'existe.
-"images" : 3 à 6 images réelles qui aident à comprendre ou à reconnaître : anatomie, schéma de mécanisme, signe clinique visible,
-imagerie typique (radio, scanner, IRM, échographie), ECG, histologie, lésion dermatologique. "recherche" en anglais, précis, 2 à 5 mots,
-comme on le taperait dans Wikimedia Commons. "section" : la partie de la fiche où l'image est la plus utile.`,
+"images" : 4 à 7 images réelles qui aident à comprendre ou à reconnaître : anatomie, schéma de mécanisme, signe clinique visible,
+ECG, histologie, lésion dermatologique.
+OBLIGATOIRE : au moins 2 images d'IMAGERIE MÉDICALE typique de la pathologie (radiographie, scanner, IRM, échographie, ETT/ETO,
+angiographie, scintigraphie, endoscopie, ou ECG pour la cardiologie), avec "imagerie": true et "section": "examens".
+Choisis l'examen de référence de la pathologie et décris dans "legende" le signe à reconnaître (ex. « ETT : végétation sur la valve mitrale »).
+"recherche" en anglais, précis, 2 à 5 mots, comme on le taperait dans Wikimedia Commons (ex. « endocarditis vegetation echocardiography »).
+"section" : la partie de la fiche où l'image est la plus utile.
+"videos" : 1 ou 2 vidéos utiles s'il en existe de classiques (échographie, endoscopie, examen clinique, geste) ; liste vide sinon.
+"youtube" : toujours rempli.`,
     message: (d) => `Pathologie : ${d.pathologie}${d.item ? `\nItem lié dans l'application : ${d.item}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
   dossier: {
@@ -9961,12 +9972,21 @@ Format JSON exact :
 };
 
 /* Images libres de droits trouvées sur Wikimedia Commons pour une recherche. */
-async function imageCommons(recherche) {
+async function imageCommons(recherche, video) {
+  const essai = await mediaCommons(recherche, video);
+  if (essai) return essai;
+  /* relance plus large : les deux ou trois premiers mots */
+  const mots = String(recherche || "").split(/\s+/).filter(Boolean);
+  if (mots.length > 3) return mediaCommons(mots.slice(0, 3).join(" "), video);
+  if (mots.length === 3) return mediaCommons(mots.slice(0, 2).join(" "), video);
+  return null;
+}
+async function mediaCommons(recherche, video) {
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const minuteur = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
   try {
     const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8"
-      + "&gsrsearch=" + encodeURIComponent(recherche + " filetype:bitmap|drawing")
+      + "&gsrsearch=" + encodeURIComponent(recherche + (video ? " filetype:video" : " filetype:bitmap|drawing"))
       + "&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=900";
     const r = await fetch(u, ctrl ? { signal: ctrl.signal } : undefined);
     const d = await r.json();
@@ -9974,18 +9994,37 @@ async function imageCommons(recherche) {
     const net = (h) => String(h || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
     for (const p of pages) {
       const ii = (p.imageinfo || [])[0];
-      if (!ii || !/^image\/(jpeg|png|svg\+xml|gif|webp)$/.test(ii.mime || "")) continue;
+      if (!ii) continue;
+      const bon = video ? /^(video\/(webm|ogg|mp4)|application\/ogg)$/.test(ii.mime || "") : /^image\/(jpeg|png|svg\+xml|gif|webp)$/.test(ii.mime || "");
+      if (!bon) continue;
       const m = ii.extmetadata || {};
-      return { url: ii.thumburl || ii.url, page: ii.descriptionurl, licence: net((m.LicenseShortName || {}).value), auteur: net((m.Artist || {}).value) };
+      const base = { page: ii.descriptionurl, licence: net((m.LicenseShortName || {}).value), auteur: net((m.Artist || {}).value) };
+      return video ? { ...base, video: ii.url, url: ii.thumburl || "" } : { ...base, url: ii.thumburl || ii.url };
     }
   } catch (e) {} finally { if (minuteur) clearTimeout(minuteur); }
   return null;
 }
 async function ajouterImages(c) {
-  const demandes = (c.images || []).filter((x) => x && x.recherche).slice(0, 6);
-  const trouvees = await Promise.all(demandes.map(async (x) => { const im = await imageCommons(x.recherche); return im ? { ...x, ...im } : null; }));
+  const demandes = (c.images || []).filter((x) => x && x.recherche).slice(0, 7);
+  const vids = (c.videos || []).filter((x) => x && x.recherche).slice(0, 2);
+  const [trouvees, videos] = await Promise.all([
+    Promise.all(demandes.map(async (x) => { const im = await imageCommons(x.recherche); return im ? { ...x, ...im } : null; })),
+    Promise.all(vids.map(async (x) => { const v = await imageCommons(x.recherche, true); return v ? { ...x, ...v } : null; })),
+  ]);
   const vues = new Set();
-  return { ...c, images: trouvees.filter((x) => x && !vues.has(x.url) && vues.add(x.url)) };
+  let images = trouvees.filter((x) => x && !vues.has(x.url) && vues.add(x.url));
+  /* l'imagerie est indispensable : si rien n'a été trouvé, recherche de secours */
+  if (!images.some((x) => x.imagerie) && c.titre_en) {
+    for (const ex of ["CT", "X-ray", "ultrasound", "MRI", "echocardiography"]) {
+      const im = await imageCommons(`${c.titre_en} ${ex}`);
+      if (im && !vues.has(im.url)) {
+        images = [{ section: "examens", imagerie: true, legende: `Imagerie : ${c.titre || c.titre_en}`, ...im }, ...images];
+        break;
+      }
+    }
+  }
+  const vv = new Set();
+  return { ...c, images, videos: videos.filter((x) => x && !vv.has(x.video) && vv.add(x.video)) };
 }
 
 async function appelServeur(mode, donnees) {
@@ -10114,6 +10153,7 @@ const STYLE_FICHE = `
   .fi-img figcaption { padding: 8px 10px; }
   .fi-img-leg { display: block; font-size: 12.5px; color: #ECEEF1; line-height: 1.4; }
   .fi-img-src { display: block; font-size: 10.5px; color: #9097A1; margin-top: 3px; }
+  .fi-yt { background: #0E1013; border: 1px solid #272B32; color: #ECEEF1; }
   @media print {
     @page { margin: 12mm; }
     :root { color-scheme: light !important; }
@@ -10143,6 +10183,8 @@ const STYLE_FICHE = `
     .fi-img { background: #fff !important; border-color: #D8DEE4 !important; }
     .fi-img-leg { color: #111 !important; }
     .fi-img-src { color: #57606A !important; }
+    .fi-vid video { display: none !important; }
+    .fi-yt { background: #fff !important; border-color: #D8DEE4 !important; color: #111 !important; }
   }
 `;
 
@@ -10158,6 +10200,23 @@ function ImageFiche({ im }) {
       <figcaption>
         <span className="fi-img-leg">{im.legende}</span>
         <span className="fi-img-src">Wikimedia Commons{im.licence ? ` · ${im.licence}` : ""}{im.auteur ? ` · ${im.auteur}` : ""}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function VideoFiche({ v }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <figure className="fi-img fi-vid">
+      <video controls preload="none" playsInline poster={v.url || undefined} onError={() => setOk(false)}
+        style={{ width: "100%", maxHeight: 260, background: "#000", display: "block" }}>
+        <source src={v.video} />
+      </video>
+      <figcaption>
+        <span className="fi-img-leg">▶ {v.legende}</span>
+        <span className="fi-img-src">Vidéo Wikimedia Commons{v.licence ? ` · ${v.licence}` : ""}</span>
       </figcaption>
     </figure>
   );
@@ -10227,6 +10286,7 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
   const [conf, setConf] = useState(false);
   const schemas = (c.schemas || []).filter((s) => s && (s.etapes || s.branches || s.lignes));
   const images = (c.images || []).filter((x) => x && x.url);
+  const videos = (c.videos || []).filter((x) => x && x.video);
   const cles = SECTIONS_FICHE.map(([k]) => k);
   const pdf = () => {
     const avant = document.title;
@@ -10267,7 +10327,8 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
           const l = (c.sections || {})[k] || [];
           const sch = schemas.filter((s) => s.section === k || (!cles.includes(s.section) && k === "physiopathologie"));
           const ims = images.filter((x) => x.section === k || (!cles.includes(x.section) && k === "clinique"));
-          if (!l.length && !sch.length && !ims.length) return null;
+          const vds = videos.filter((x) => x.section === k || (!cles.includes(x.section) && k === "examens"));
+          if (!l.length && !sch.length && !ims.length && !vds.length) return null;
           return (
             <section key={k} className="fi-sec" style={{ "--c": coul, "--cp": coulP }}>
               <h3 className="fi-sec-t flex items-center gap-2 mb-2" style={{ fontSize: 15, fontWeight: 750 }}>
@@ -10286,10 +10347,21 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
               ))}
               {sch.map((s, j) => <SchemaFiche key={j} s={s} />)}
               {ims.length > 0 && <div className="fi-imgs">{ims.map((x, j) => <ImageFiche key={j} im={x} />)}</div>}
+              {vds.length > 0 && <div className="fi-imgs">{vds.map((x, j) => <VideoFiche key={j} v={x} />)}</div>}
             </section>
           );
         })}
 
+        {c.youtube && (
+          <a href={"https://www.youtube.com/results?search_query=" + encodeURIComponent(c.youtube)} target="_blank" rel="noopener noreferrer"
+            className="fi-yt flex items-center gap-3 mt-4 px-4 py-3" style={{ borderRadius: 12, textDecoration: "none" }}>
+            <span className="shrink-0 flex items-center justify-center" style={{ width: 34, height: 24, borderRadius: 7, background: "#E5322D", color: "#fff", fontSize: 12 }}>▶</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm" style={{ fontWeight: 650 }}>Cours en vidéo sur YouTube</span>
+              <span className="block text-xs truncate fi-meta">« {c.youtube} »</span>
+            </span>
+          </a>
+        )}
         <p className="fi-note text-xs mt-4" style={{ lineHeight: 1.5 }}>
           Fiche générée par IA : vérifie les chiffres et les posologies dans ton référentiel.
         </p>
