@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v127";
+const VERSION = "v131";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -3001,6 +3001,25 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
   const [glisse, setGlisse] = useState(null);
   const [apercu, setApercu] = useState(null);  // position provisoire, non enregistrée
   const zone = useRef(null);
+  /* Hauteur d'une heure calculée pour que 6 h – 20 h tiennent à l'écran
+     sans défiler ; la grille continue ensuite jusqu'à minuit. */
+  const [htDyn, setHtDyn] = useState(52);
+  const [hautGrille, setHautGrille] = useState(null);
+  useEffect(() => {
+    const calc = () => {
+      const z = zone.current;
+      if (!z) return;
+      const haut = z.getBoundingClientRect().top + (window.scrollY || 0);
+      const dispo = window.innerHeight - haut - 92;
+      const h = Math.max(24, Math.min(64, Math.floor((dispo - 26) / 14)));
+      setHtDyn(h);
+      setHautGrille(Math.max(340, Math.min(dispo, h * 14 + 30)));
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    return () => window.removeEventListener("resize", calc);
+  }, []);
+  const HT = htDyn;
   const bande = useRef(null);
   const bandePrete = useRef(false);
 
@@ -3036,16 +3055,18 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
   const hMax = 24;
   const Y = (h) => (h - hMin) * HT + 12;
 
-  /* À chaque changement de jour, la grille se place d'elle-même : sur
-     l'heure actuelle aujourd'hui, sinon sur le premier bloc, sinon à 8 h. */
+  /* À chaque changement de jour, la grille se cale sur 6 h – 20 h ; le soir
+     après 20 h (ou un bloc très tôt), elle suit l'heure ou le premier bloc. */
   useEffect(() => {
     const z = zone.current;
     if (!z) return;
     const n = new Date();
-    const cible = jour === iso(n) ? n.getHours() + n.getMinutes() / 60 - 1
-      : duJour.length ? duJour[0].debut - 0.5 : 8;
+    const h = n.getHours() + n.getMinutes() / 60;
+    let cible = 6;
+    if (jour === iso(n) && (h > 20 || h < 6)) cible = h - 1;
+    else if (duJour.length && duJour[0].debut < 6) cible = duJour[0].debut - 0.5;
     z.scrollTop = Math.max(0, Y(Math.max(hMin, cible)) - 12);
-  }, [jour]);
+  }, [jour, htDyn]);
 
   const ajouter = (type, itemId, libelle) => {
     const nouveau = {
@@ -3178,7 +3199,8 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
     garnir: garnirPrep, decalage: (prep && prep.decalage) || 0 });
   const retenusPrep = apercuPrep.filter((p) => !p.conflit);
   const journeeVide = duJour.length === 0;
-  const prepVisible = prep !== null || journeeVide;
+  /* la préparation reste repliée : elle s'ouvre seulement sur demande */
+  const prepVisible = prep !== null;
 
   const validerPrep = () => {
     const cibles = joursChoisis.length ? [...joursChoisis].sort() : [jour];
@@ -3264,6 +3286,13 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
             className="px-3 py-2 text-xs doux shrink-0"
             style={{ borderRadius: 999, border: `1px solid ${T.line}`, color: T.ink2, fontWeight: 600 }}>Aujourd'hui</button>
         )}
+        <button onClick={() => { if (prep !== null) { setPrep(null); setJoursChoisis([]); setChoixJours(false); } else setPrep({}); }}
+          className="flex items-center gap-1.5 px-3 text-xs doux shrink-0"
+          style={{ height: 38, borderRadius: 10, fontWeight: 650,
+            background: prep !== null ? T.accentPale : "transparent", color: prep !== null ? T.accent : T.ink,
+            border: `1px solid ${prep !== null ? T.accent : T.line}` }}>
+          <Ic n="sparkle" s={15} />{journeeVide ? "Préparer ma journée" : "Compléter"}
+        </button>
         <button onClick={() => setMenu(menu ? null : "menu")} aria-label="Plus d'options"
           className="shrink-0 flex items-center justify-center doux"
           style={{ width: 38, height: 38, borderRadius: 999, fontSize: 18, fontWeight: 800,
@@ -3367,28 +3396,24 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
         const multi = exam.colleges.length > 1;
         const p = multi ? { fg: "#EAC53F", bg: "#2A2408" } : pal(exam.colleges[0]);
         return (
-          <div className="mb-3 flex items-center gap-2.5" style={{ background: T.card, borderRadius: 14,
-            padding: "10px 12px", border: `1px solid ${T.line}` }}>
-            <span className="shrink-0" style={{ width: 8, height: 8, borderRadius: 99, background: p.fg }} />
-            <span className="flex-1 min-w-0">
-              <span className="block text-xs" style={{ color: T.ink2, fontWeight: 600 }}>
-                {exam.encours ? "En cours" : exam.dans === 0 ? "Aujourd'hui" : exam.dans === 1 ? "Demain" : `Dans ${exam.dans} jours`}
-                {" · "}{dCourte(exam.debut)}
-              </span>
-              <span className="block truncate" style={{ fontSize: 14.5, fontWeight: 650, color: T.ink }}>
-                {exam.nom}{multi ? ` · ${exam.colleges.length} matières` : ""}
-              </span>
-              {!idsExam && <span className="block text-xs" style={{ color: T.ink2 }}>{exam.tout ? "Aucune matière vue pour l'instant : colore des items dans la grille." : "Aucune matière reconnue : vérifie l'échéance."}</span>}
-              {tousColleges && idsExam && <span className="block text-xs" style={{ color: T.ink2 }}>Toutes les matières sont affichées.</span>}
+          /* une seule ligne : la place va à la grille horaire */
+          <div className="mb-2.5 flex items-center gap-2 text-xs" style={{ minHeight: 30 }}>
+            <span className="shrink-0" style={{ width: 7, height: 7, borderRadius: 99, background: p.fg }} />
+            <span className="flex-1 min-w-0 truncate" style={{ color: T.ink2 }}
+              title={!idsExam ? (exam.tout ? "Aucune matière vue pour l'instant : colore des items dans la grille." : "Aucune matière reconnue : vérifie l'échéance.") : ""}>
+              <b style={{ color: T.ink, fontWeight: 650 }}>{exam.nom}</b>
+              {" · "}{exam.encours ? "en cours" : exam.dans === 0 ? "aujourd'hui" : exam.dans === 1 ? "demain" : `dans ${exam.dans} jours`}
+              {multi ? ` · ${exam.colleges.length} matières` : ""}
+              {tousColleges && idsExam ? " · toutes les matières affichées" : ""}
             </span>
             {idsExam && (
-              <button onClick={() => setTousColleges(!tousColleges)} className="shrink-0 text-xs px-2.5 py-1.5 doux"
-                style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink2, fontWeight: 600 }}>
+              <button onClick={() => setTousColleges(!tousColleges)} className="shrink-0 px-2 py-1 doux"
+                style={{ borderRadius: 8, color: T.ink2, fontWeight: 600 }}>
                 {tousColleges ? "Recentrer" : "Tout voir"}
               </button>
             )}
-            <button onClick={() => setGererEch(true)} aria-label="Mes échéances" className="shrink-0 text-xs px-2.5 py-1.5 doux"
-              style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 600 }}>Modifier</button>
+            <button onClick={() => setGererEch(true)} aria-label="Mes échéances" className="shrink-0 px-2 py-1 doux"
+              style={{ borderRadius: 8, color: T.accent, fontWeight: 650 }}>Modifier</button>
           </div>
         );
       })()}
@@ -3411,10 +3436,8 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
             <span style={{ fontFamily: serif, fontSize: 18 }}>
               {journeeVide ? "Préparer ma journée" : "Compléter la journée"}
             </span>
-            {!journeeVide && (
-              <button onClick={() => { setPrep(null); setJoursChoisis([]); setChoixJours(false); }}
-                className="text-xs px-1" style={{ color: T.ink2 }}>Fermer</button>
-            )}
+            <button onClick={() => { setPrep(null); setJoursChoisis([]); setChoixJours(false); }}
+              className="text-xs px-1" style={{ color: T.ink2 }}>Fermer</button>
           </div>
 
           {/* le modèle : présélectionné selon le jour, changeable d'un appui */}
@@ -3529,17 +3552,12 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
             {joursChoisis.length > 1 ? `Valider pour ${joursChoisis.length} jours` : "Valider la journée"}
           </button>
         </div>
-      ) : (
-        <button onClick={() => setPrep({})} className="w-full mb-3 py-2.5 text-xs doux"
-          style={{ borderRadius: 14, border: `1px solid ${T.line}`, color: T.accent, fontWeight: 600 }}>
-          + Compléter avec un modèle
-        </button>
-      )}
+      ) : null}
 
       </>)}
       <div className={seulGrille ? "" : "lg:flex lg:gap-4 lg:items-start"}>
       <div ref={zone} className="ombre lg:flex-1 lg:min-w-0"
-        style={{ background: T.card, borderRadius: 16, maxHeight: "70vh", scrollBehavior: "smooth",
+        style={{ background: T.card, borderRadius: 16, maxHeight: hautGrille || "70vh",
           overflow: glisse ? "hidden" : "auto", overscrollBehavior: "contain" }}>
         <div style={{ position: "relative", height: (hMax - hMin) * HT + 26 }}
           onPointerMove={bouger} onPointerUp={lacher} onPointerCancel={lacher}>
@@ -3561,7 +3579,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
                   background: T.card, pointerEvents: "none" }}>
                   {String(h % 24).padStart(2, "0")}:00
                 </span>
-                {h < hMax && (
+                {h < hMax && HT >= 40 && (
                   <span style={{ position: "absolute", top: HT / 2 - 7, left: 8, padding: "0 5px", fontSize: 9.5,
                     color: "#5A5F68", fontWeight: 600, background: T.card, pointerEvents: "none" }}>
                     {String(h % 24).padStart(2, "0")}:30
@@ -4404,6 +4422,7 @@ function Dossiers({ dossiers, onMaj, items, colleges, onLancer }) {
   const [ouvert, setOuvert] = useState(null);
   const [colle, setColle] = useState("");
   const [etat, setEtat] = useState(null);
+  const [importOuvert, setImportOuvert] = useState(false);
   const d = dossiers.find((x) => x.id === ouvert);
 
   const importer = () => {
@@ -4452,39 +4471,45 @@ Réponds uniquement par du JSON :
 
   return (
     <div>
-      <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>Dossiers progressifs</h2>
-      <p className="text-xs mb-5" style={{ color: T.ink2, lineHeight: 1.7 }}>
-        Le format réel de l'épreuve : un cas qui se déroule, où chaque question fait avancer l'histoire.
-      </p>
-
-      {dossiers.map((x) => (
-        <button key={x.id} onClick={() => setOuvert(x.id)} className="w-full text-left mb-2 flex items-center gap-3 doux"
-          style={{ background: T.card, borderRadius: 14, padding: "14px 16px", border: `1px solid ${T.line}` }}>
-          <span className="flex-1 min-w-0">
-            <span className="block text-sm" style={{ fontWeight: 600 }}>{x.titre}</span>
-            <span className="block text-xs mt-1" style={{ color: T.ink2 }}>{x.college} · {x.questions.length} questions</span>
-          </span>
-          <span style={{ color: T.accent, fontSize: 18 }}>›</span>
-        </button>
-      ))}
-
-      <div className="ombre mt-4" style={{ background: T.card, borderRadius: 16, padding: "18px 20px" }}>
-        <p className="text-sm mb-2" style={{ fontWeight: 600 }}>Créer un dossier avec une IA</p>
-        <textarea readOnly value={prompt} rows={5} onFocus={(e) => e.target.select()}
-          className="w-full p-3 text-xs mb-2"
-          style={{ borderRadius: 14, border: `1px solid ${T.line}`, background: "#202225", color: T.ink2, lineHeight: 1.5 }} />
-        <button onClick={() => { navigator.clipboard.writeText(prompt); setEtat("Prompt copié."); setTimeout(() => setEtat(null), 2000); }}
-          className="px-4 py-2 text-xs doux mb-3"
-          style={{ background: T.accent, color: "#fff", borderRadius: 999, fontWeight: 600 }}>Copier le prompt</button>
-        <textarea value={colle} onChange={(e) => setColle(e.target.value)} rows={3}
-          placeholder="Colle ici le JSON du dossier" className="w-full p-3 text-xs mb-2"
-          style={{ borderRadius: 14, border: `1px solid ${T.line}` }} />
-        <button onClick={importer} disabled={!colle.trim()} className="px-4 py-2 text-xs doux"
-          style={{ background: colle.trim() ? T.ink : "#32353A", color: "#fff", borderRadius: 999, fontWeight: 600 }}>
-          Ajouter le dossier
-        </button>
-        {etat && <p className="text-xs mt-2" style={{ color: T.accent }}>{etat}</p>}
-      </div>
+      {dossiers.length > 0 && (
+        <>
+          <p className="text-sm mb-2" style={{ fontWeight: 650 }}>Mes dossiers enregistrés · {dossiers.length}</p>
+          <div className="mb-3" style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+            {dossiers.map((x, k) => (
+              <button key={x.id} onClick={() => setOuvert(x.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
+                style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                <Ic n="folder" s={17} c={T.ink2} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm truncate" style={{ fontWeight: 600 }}>{x.titre}</span>
+                  <span className="block text-xs" style={{ color: T.ink2 }}>{x.college} · {x.questions.length} questions</span>
+                </span>
+                <Ic n="chevron" s={16} c={T.ink2} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {!importOuvert ? (
+        <button onClick={() => setImportOuvert(true)} className="text-xs" style={{ color: T.ink2 }}>Importer un dossier au format JSON</button>
+      ) : (
+        <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, padding: 14 }}>
+          <div className="flex items-baseline justify-between mb-2">
+            <p className="text-sm" style={{ fontWeight: 650 }}>Importer un dossier</p>
+            <button onClick={() => setImportOuvert(false)} className="text-xs" style={{ color: T.ink2 }}>Fermer</button>
+          </div>
+          <p className="text-xs mb-2" style={{ color: T.ink2, lineHeight: 1.5 }}>Pour un dossier préparé ailleurs : copie la consigne, donne-la à une IA, puis colle sa réponse ici.</p>
+          <button onClick={() => { navigator.clipboard.writeText(prompt); setEtat("Consigne copiée."); setTimeout(() => setEtat(null), 2000); }}
+            className="px-3 py-1.5 text-xs mb-2" style={{ borderRadius: 9, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 600 }}>Copier la consigne</button>
+          <textarea value={colle} onChange={(e) => setColle(e.target.value)} rows={3}
+            placeholder="Colle ici le JSON du dossier" className="w-full p-3 text-xs mb-2"
+            style={{ borderRadius: 11, border: `1px solid ${T.line}`, background: T.paper }} />
+          <button onClick={importer} disabled={!colle.trim()} className="px-4 py-2 text-xs"
+            style={{ background: colle.trim() ? T.accent : T.paper, color: colle.trim() ? "#fff" : T.ink2, borderRadius: 9, fontWeight: 650 }}>
+            Ajouter le dossier
+          </button>
+          {etat && <p className="text-xs mt-2" style={{ color: T.accent }}>{etat}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -5103,6 +5128,8 @@ function Exercice({ items, colleges, cartes, qcms, resultats, onLancer, onRattra
   const [mode, setMode] = useState("faibles");
   const [cible, setCible] = useState("");
   const [longueur, setLongueur] = useState(20);
+  const [itemCible, setItemCible] = useState(null);
+  const [rechItem, setRechItem] = useState("");
 
   const exos = (id) => [
     ...cartes.filter((c) => c.itemId === id).map((c) => ({ ...c, genre: "carte" })),
@@ -5116,6 +5143,7 @@ function Exercice({ items, colleges, cartes, qcms, resultats, onLancer, onRattra
   const construire = () => {
     let base = items.filter((i) => exos(i.id).length);
     if (mode === "college" && cible) base = base.filter((i) => i.collegeId === cible);
+    if (mode === "item") base = base.filter((i) => i.id === itemCible);
     if (mode === "faibles") base = base.sort((a, b) => (scores[a.id] ?? -1) - (scores[b.id] ?? -1)).slice(0, 10);
     if (mode === "jamais") base = base.filter((i) => scores[i.id] === null);
     let paquet = base.flatMap((i) => exos(i.id));
@@ -5137,124 +5165,239 @@ function Exercice({ items, colleges, cartes, qcms, resultats, onLancer, onRattra
     .filter((x) => x.n >= 3 && x.t < 70).sort((a, b) => a.t - b.t).slice(0, 6);
 
   const MODES = [
-    ["faibles", "Mes points faibles"],
-    ["college", "Un collège"],
-    ["jamais", "Jamais testés"],
-    ["qroc", "Questions rédigées"],
-    ["flash", "Flashcards seules"],
-    ["tout", "Tout le programme"],
+    ["faibles", "Mes points faibles", "Les items où tu réussis le moins", "alert"],
+    ["item", "Un item", "Toutes les questions d'un item", "target"],
+    ["college", "Un collège", "Toutes les questions d'une matière", "list"],
+    ["jamais", "Jamais testés", "Les items sur lesquels tu n'as jamais répondu", "sparkle"],
+    ["qroc", "Questions rédigées", "Uniquement des QROC", "book"],
+    ["flash", "Flashcards", "Uniquement des cartes", "cards"],
+    ["tout", "Tout le programme", "Un mélange de tout", "grid"],
   ];
+  const compte = (m) => {
+    let base = items.filter((i) => exos(i.id).length);
+    if (m === "college") base = cible ? base.filter((i) => i.collegeId === cible) : base;
+    if (m === "item") base = itemCible ? base.filter((i) => i.id === itemCible) : base;
+    if (m === "faibles") base = base.sort((a, b) => (scores[a.id] ?? -1) - (scores[b.id] ?? -1)).slice(0, 10);
+    if (m === "jamais") base = base.filter((i) => scores[i.id] === null);
+    let p = base.flatMap((i) => exos(i.id));
+    if (m === "qroc") p = p.filter((e) => e.type === "qroc");
+    if (m === "flash") p = p.filter((e) => e.genre === "carte");
+    return p.length;
+  };
+  const lancerItem = (id) => onLancer(exos(id).sort(() => Math.random() - 0.5).slice(0, longueur));
+  const lancerCollege = (cid) => onLancer(items.filter((i) => i.collegeId === cid).flatMap((i) => exos(i.id)).sort(() => Math.random() - 0.5).slice(0, longueur));
+  const Titre = ({ n, children }) => (
+    <p className="flex items-center gap-2 text-sm mb-2.5" style={{ fontWeight: 650 }}>
+      <span className="flex items-center justify-center text-xs" style={{ width: 22, height: 22, borderRadius: 99, background: T.accentPale, color: T.accent, fontWeight: 800 }}>{n}</span>
+      {children}
+    </p>
+  );
 
   return (
     <div>
-      <button onClick={onRattrapage} className="w-full text-left p-4 mb-4 doux"
-        style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, borderLeft: "3px solid #B48CC9" }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Ic n="refresh" s={17} c="#B48CC9" />
-          <span style={{ fontFamily: serif, fontSize: 16, fontWeight: 650, color: T.ink }}>Le Rattrapage</span>
-        </div>
-        <div className="text-xs" style={{ color: T.ink2, lineHeight: 1.6 }}>
-          Trente questions transversales sur ce que tu rates le plus · mardi et vendredi
-        </div>
-      </button>
+      <div className="ombre mb-6" style={{ background: T.card, borderRadius: 18, padding: "18px 18px 16px" }}>
+        <p style={{ fontSize: 17, fontWeight: 650, letterSpacing: "-0.01em" }}>Séance libre</p>
+        <p className="text-xs mb-5" style={{ color: T.ink2 }}>Tes QCM et flashcards, dans l'ordre que tu veux · {cartes.length + qcms.length} exercices écrits</p>
 
-      <div className="ombre mb-5" style={{ background: T.card, borderRadius: 16, padding: "22px 22px 24px" }}>
-        <p className="text-xs uppercase mb-1" style={{ letterSpacing: "0.12em", color: T.accent }}>Séance d'entraînement</p>
-        <h2 className="mb-4" style={{ fontFamily: serif, fontSize: 26 }}>Au travail</h2>
-
-        <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.1em", color: T.ink2 }}>Sur quoi</p>
-        <div className="flex flex-wrap gap-2 mb-4">
-          {MODES.map(([v, l]) => (
-            <button key={v} onClick={() => setMode(v)} className="px-4 py-2 text-xs doux"
-              style={{
-                borderRadius: 999, fontWeight: 600,
-                background: mode === v ? T.accent : "transparent", color: mode === v ? "#fff" : T.ink2,
-                border: `1px solid ${mode === v ? T.accent : T.line}`,
-              }}>{l}</button>
-          ))}
+        <Titre n="1">Sur quoi ?</Titre>
+        <div className="grid gap-2 mb-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(165px, 1fr))" }}>
+          {MODES.map(([v, l, d, ic]) => {
+            const on = mode === v;
+            const nb = compte(v);
+            return (
+              <button key={v} onClick={() => setMode(v)} className="text-left p-3"
+                style={{ borderRadius: 13, background: on ? T.accentPale : T.paper, border: `1.5px solid ${on ? T.accent : T.line}`,
+                  opacity: nb || v === "college" || v === "item" ? 1 : 0.5 }}>
+                <span className="flex items-center justify-between mb-1.5">
+                  <span style={{ color: on ? T.accent : T.ink2 }}><Ic n={ic} s={18} /></span>
+                  <span className="text-xs" style={{ color: T.ink2 }}>{(v === "college" && !cible) || (v === "item" && !itemCible) ? "" : `${nb} q.`}</span>
+                </span>
+                <span className="block text-sm" style={{ fontWeight: 650 }}>{l}</span>
+                <span className="block text-xs" style={{ color: T.ink2, lineHeight: 1.35 }}>{d}</span>
+              </button>
+            );
+          })}
         </div>
-
         {mode === "college" && (
-          <select value={cible} onChange={(e) => setCible(e.target.value)}
-            className="w-full px-3 py-2.5 text-sm mb-4" style={{ borderRadius: 14, border: `1px solid ${T.line}` }}>
-            <option value="">Choisis un collège…</option>
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {parCollege.length === 0 && <p className="text-xs" style={{ color: T.ink2 }}>Aucun collège ne contient encore d'exercice.</p>}
             {parCollege.map(({ c, dispos }) => (
-              <option key={c.id} value={c.id}>{c.nom} — {dispos} item(s) prêts</option>
+              <button key={c.id} onClick={() => setCible(c.id)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                style={{ borderRadius: 9, fontWeight: cible === c.id ? 650 : 500, background: cible === c.id ? T.accentPale : "transparent",
+                  color: cible === c.id ? T.ink : T.ink2, border: `1px solid ${cible === c.id ? T.accent : T.line}` }}>
+                <span style={{ width: 7, height: 7, borderRadius: 99, background: pal(c.nom).fg }} />{c.nom}
+                <span style={{ color: T.ink2 }}>{dispos}</span>
+              </button>
             ))}
-          </select>
+          </div>
         )}
 
-        <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.1em", color: T.ink2 }}>Combien de questions</p>
-        <div className="flex gap-2 mb-5">
+        {mode === "item" && (() => {
+          const avec = items.filter((i) => exos(i.id).length);
+          const choisi = items.find((i) => i.id === itemCible);
+          if (choisi) return (
+            <div className="flex items-center gap-3 px-3 py-2.5 mb-3" style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.accent}66` }}>
+              <span className="shrink-0 text-center" style={{ width: 36, fontSize: 15, fontWeight: 800 }}>{choisi.numero}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm truncate" style={{ fontWeight: 600 }}>{choisi.titre}</span>
+                <span className="block text-xs" style={{ color: T.ink2 }}>{exos(choisi.id).length} QCM et flashcards</span>
+              </span>
+              <button onClick={() => setItemCible(null)} className="text-xs px-2 py-1" style={{ color: T.accent, fontWeight: 600 }}>Changer</button>
+            </div>
+          );
+          const trouves = rechItem.trim() ? avec.filter((i) => correspond(i, rechItem)).sort((a, b) => a.numero - b.numero).slice(0, 8) : [];
+          const recents = lireRecents().map((id) => avec.find((i) => i.id === id)).filter(Boolean);
+          const proposes = [...recents, ...avec.filter((i) => i.etoile && !recents.includes(i))].slice(0, 6);
+          return (
+            <div className="mb-3">
+              <div className="flex items-center gap-2 px-3 mb-2" style={{ height: 42, borderRadius: 12, background: T.paper, border: `1px solid ${T.line}` }}>
+                <Ic n="search" s={16} c={T.ink2} />
+                <input value={rechItem} onChange={(e) => setRechItem(e.target.value)} placeholder="Numéro ou nom de l'item"
+                  className="flex-1 min-w-0 text-sm" style={{ background: "transparent", border: "none", outline: "none" }} />
+              </div>
+              {avec.length === 0 ? (
+                <p className="text-xs" style={{ color: T.ink2 }}>Aucun item n'a encore de QCM ou de flashcard écrits.</p>
+              ) : rechItem.trim() ? (
+                trouves.length ? (
+                  <div style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+                    {trouves.map((i, k) => (
+                      <button key={i.id} onClick={() => { setItemCible(i.id); setRechItem(""); }} className="w-full text-left flex items-center gap-3 px-3 py-2.5 text-sm"
+                        style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                        <b style={{ width: 30, color: T.ink2 }}>{i.numero}</b><span className="flex-1 truncate">{i.titre}</span>
+                        <span className="text-xs" style={{ color: T.ink2 }}>{exos(i.id).length} q.</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-xs" style={{ color: T.ink2 }}>Aucun item avec des exercices ne correspond.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {proposes.map((i) => (
+                    <button key={i.id} onClick={() => setItemCible(i.id)} className="px-3 py-1.5 text-xs"
+                      style={{ borderRadius: 9, border: `1px solid ${T.line}`, color: T.ink2 }}>
+                      {i.etoile ? "★ " : ""}<b style={{ color: T.ink }}>{i.numero}</b> {i.titre.length > 26 ? i.titre.slice(0, 26) + "…" : i.titre}
+                    </button>
+                  ))}
+                  <span className="text-xs py-1.5" style={{ color: T.ink2 }}>{avec.length} items ont des exercices</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        <div className="mt-4"><Titre n="2">Combien de questions ?</Titre></div>
+        <div className="flex gap-1 p-1 mb-5" style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.line}` }}>
           {[10, 20, 40, 80].map((k) => (
-            <button key={k} onClick={() => setLongueur(k)} className="flex-1 py-2.5 text-sm doux"
-              style={{
-                borderRadius: 999, fontWeight: 600,
-                background: longueur === k ? T.accentPale : "transparent", color: longueur === k ? T.accent : T.ink2,
-                border: `1px solid ${longueur === k ? T.accent : T.line}`,
-              }}>{k}</button>
+            <button key={k} onClick={() => setLongueur(k)} className="flex-1 py-2 text-sm"
+              style={{ borderRadius: 9, fontWeight: longueur === k ? 700 : 500, background: longueur === k ? T.card : "transparent",
+                color: longueur === k ? T.ink : T.ink2, boxShadow: longueur === k ? "0 1px 2px rgba(0,0,0,0.35)" : "none" }}>{k}</button>
           ))}
         </div>
 
-        <button onClick={() => onLancer(construire())} disabled={!dispo}
-          className="w-full py-4 doux" style={{
-            background: dispo ? T.accent : "#32353A", color: "#fff", borderRadius: 999,
-            fontWeight: 700, fontSize: 16,
-          }}>
-          {dispo ? `Commencer — ${Math.min(dispo, longueur)} questions` : "Aucun exercice disponible"}
+        <button onClick={() => onLancer(construire())} disabled={!dispo} className="w-full py-3.5 text-sm"
+          style={{ borderRadius: 13, fontWeight: 700, background: dispo ? T.accent : T.paper, color: dispo ? "#fff" : T.ink2,
+            border: dispo ? "none" : `1px solid ${T.line}` }}>
+          {dispo ? `Commencer · ${Math.min(dispo, longueur)} questions` : mode === "college" && !cible ? "Choisis un collège" : mode === "item" && !itemCible ? "Choisis un item" : "Aucun exercice pour ce choix"}
         </button>
-        <p className="text-xs mt-3 text-center" style={{ color: T.ink2 }}>
-          Pas de notification, pas d'onglet : la barre du haut disparaît pendant la séance.
-        </p>
+        <p className="text-xs mt-2.5 text-center" style={{ color: T.ink2 }}>Pendant la séance, les onglets et les notifications disparaissent.</p>
       </div>
 
-      {faibles.length > 0 && (
-        <>
-          <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.1em", color: T.ink2 }}>
-            Ce qui te coûte le plus de points
-          </p>
-          <div className="mb-5">
-            {faibles.map(({ i, n, t }) => {
-              const c = colleges.find((x) => x.id === i.collegeId);
-              return (
-                <div key={i.id} className="flex items-center gap-3 py-2.5" style={{ borderBottom: `1px solid ${T.line}` }}>
-                  <span className="shrink-0" style={{ width: 42, fontSize: 13, fontWeight: 700, color: couleur(t) }}>{t}%</span>
-                  <span className="flex-1 min-w-0 text-xs" style={{ lineHeight: 1.4 }}>
-                    <span style={{ color: T.ink2 }}>{i.numero}. </span>{i.titre}
-                    <span className="block mt-0.5" style={{ color: pal(c ? c.nom : "").fg }}>{c ? c.nom : ""}</span>
-                  </span>
-                  <span className="text-xs shrink-0" style={{ color: T.ink2 }}>{n} essais</span>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      <p className="text-xs uppercase mb-2" style={{ letterSpacing: "0.1em", color: T.ink2 }}>Niveau par collège</p>
-      {parCollege.length === 0 ? (
-        <p className="text-sm" style={{ color: T.ink2 }}>Aucun collège ne contient encore d'exercice.</p>
-      ) : parCollege.sort((a, b) => (a.taux ?? 101) - (b.taux ?? 101)).map(({ c, n, taux: t, testes, total }) => {
-        const p = pal(c.nom);
+      {/* ta semaine, en un coup d'œil */}
+      {(() => {
+        const jours7 = [...Array(7)].map((_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); return iso(d); });
+        const l = resultats.filter((r) => jours7.includes(r.date));
+        const t = taux(l);
+        const actifs = jours7.filter((j) => l.some((r) => r.date === j)).length;
+        const recentsEx = lireRecents().map((id) => items.find((i) => i.id === id)).filter((i) => i && exos(i.id).length).slice(0, 4);
         return (
-          <div key={c.id} className="mb-3">
-            <div className="flex justify-between items-baseline text-xs mb-1">
-              <span style={{ color: p.fg, fontWeight: 600 }}>{c.nom}</span>
-              <span style={{ color: T.ink2 }}>
-                {t === null ? "jamais testé" : `${t} % sur ${n} réponses`} · {testes}/{total} items
-              </span>
+          <div className="grid gap-3 mb-6 md:grid-cols-2">
+            <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, padding: 14 }}>
+              <p className="text-sm mb-2.5" style={{ fontWeight: 650 }}>Ta semaine</p>
+              <div className="flex items-end gap-5 mb-3">
+                <span><b style={{ fontSize: 22, letterSpacing: "-0.02em" }}>{l.length}</b><span className="block text-xs" style={{ color: T.ink2 }}>réponses</span></span>
+                <span><b style={{ fontSize: 22, letterSpacing: "-0.02em", color: t === null ? T.ink2 : couleur(t) }}>{t === null ? "–" : t + " %"}</b><span className="block text-xs" style={{ color: T.ink2 }}>de réussite</span></span>
+                <span><b style={{ fontSize: 22, letterSpacing: "-0.02em" }}>{actifs}/7</b><span className="block text-xs" style={{ color: T.ink2 }}>jours actifs</span></span>
+              </div>
+              <div className="flex gap-1.5">
+                {jours7.map((j) => {
+                  const n = l.filter((r) => r.date === j).length;
+                  return (
+                    <span key={j} className="flex-1 text-center">
+                      <span className="block mx-auto" style={{ height: 26, borderRadius: 6, background: n ? T.accent : T.paper, opacity: n ? Math.min(1, 0.35 + n / 30) : 1 }} />
+                      <span className="block text-xs mt-1" style={{ color: T.ink2, fontSize: 10 }}>{JOURS[(new Date(j + "T12:00:00").getDay() + 6) % 7].slice(0, 1).toUpperCase()}</span>
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-            <div className="h-2 rounded-full" style={{ background: "#2D2F34" }}>
-              <div className="doux h-2 rounded-full" style={{ width: (t || 0) + "%", background: couleur(t) }} />
+            <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, padding: 14 }}>
+              <p className="text-sm mb-1" style={{ fontWeight: 650 }}>Reprendre</p>
+              <p className="text-xs mb-2.5" style={{ color: T.ink2 }}>Les items que tu as ouverts récemment, en un appui.</p>
+              {recentsEx.length ? recentsEx.map((i) => (
+                <button key={i.id} onClick={() => lancerItem(i.id)} className="w-full text-left flex items-center gap-2.5 py-2" style={{ borderTop: `1px solid ${T.line}` }}>
+                  <b className="text-sm shrink-0" style={{ width: 32 }}>{i.numero}</b>
+                  <span className="flex-1 min-w-0 text-sm truncate">{i.titre}</span>
+                  <span className="text-xs shrink-0" style={{ color: T.accent, fontWeight: 650 }}>{exos(i.id).length} q. ›</span>
+                </button>
+              )) : (
+                <p className="text-xs py-2" style={{ color: T.ink2, lineHeight: 1.5 }}>
+                  Ouvre un item depuis la recherche en haut : il apparaîtra ici pour t'entraîner dessus d'un appui.
+                </p>
+              )}
             </div>
           </div>
         );
-      })}
+      })()}
+
+      {faibles.length > 0 && (
+        <div className="mb-6">
+          <p className="text-sm mb-1" style={{ fontWeight: 650 }}>Ce qui te coûte le plus de points</p>
+          <p className="text-xs mb-2" style={{ color: T.ink2 }}>Appuie sur un item pour t'entraîner dessus.</p>
+          <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+            {faibles.map(({ i, n, t }, k) => {
+              const c = colleges.find((x) => x.id === i.collegeId);
+              return (
+                <button key={i.id} onClick={() => lancerItem(i.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
+                  style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                  <span className="shrink-0 text-center" style={{ width: 46, fontSize: 15, fontWeight: 750, color: couleur(t) }}>{t}%</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm truncate"><span style={{ color: T.ink2 }}>{i.numero}.</span> {i.titre}</span>
+                    <span className="flex items-center gap-1.5 text-xs" style={{ color: T.ink2 }}>
+                      {c && <span style={{ width: 6, height: 6, borderRadius: 99, background: pal(c.nom).fg }} />}{c ? c.nom : ""} · {n} essais
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs px-2.5 py-1" style={{ borderRadius: 8, background: T.accentPale, color: T.accent, fontWeight: 700 }}>S'entraîner</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {parCollege.length > 0 && (
+        <div className="mb-4">
+          <p className="text-sm mb-1" style={{ fontWeight: 650 }}>Niveau par collège</p>
+          <p className="text-xs mb-2" style={{ color: T.ink2 }}>Appuie sur un collège pour lancer une séance dessus.</p>
+          <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, padding: "6px 14px" }}>
+            {[...parCollege].sort((a, b) => (a.taux ?? 101) - (b.taux ?? 101)).map(({ c, n, taux: t, testes, total }) => (
+              <button key={c.id} onClick={() => lancerCollege(c.id)} className="w-full text-left py-2.5" style={{ borderBottom: `1px solid ${T.line}` }}>
+                <span className="flex justify-between items-baseline text-xs mb-1.5">
+                  <span className="flex items-center gap-1.5" style={{ fontWeight: 600, color: T.ink }}>
+                    <span style={{ width: 7, height: 7, borderRadius: 99, background: pal(c.nom).fg }} />{c.nom}
+                  </span>
+                  <span style={{ color: T.ink2 }}>{t === null ? "jamais testé" : `${t} % · ${n} réponses`} · {testes}/{total} items</span>
+                </span>
+                <span className="block h-1.5 rounded-full" style={{ background: T.paper }}>
+                  <span className="block h-1.5 rounded-full" style={{ width: (t || 0) + "%", background: couleur(t) }} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ================== My AI ================== */
 function MyAI({ items, colleges, resultats }) {
   const [cle, setCle] = useState("");
   const [reglages, setReglages] = useState(false);
@@ -10766,106 +10909,136 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
   );
 }
 
-/* Lancement d'un dossier depuis l'onglet Exercices → Dossiers. */
+/* Lancement d'un dossier : deux choix guidés, puis un bouton. */
+const ORIENTATIONS = [
+  ["equilibre", "Équilibré", "Du diagnostic au traitement"],
+  ["diagnostic", "Diagnostic", "Clinique, démarche, diagnostics différentiels"],
+  ["examens", "Examens", "Biologie, imagerie, interprétation"],
+  ["pec", "Prise en charge", "Urgence, traitement, surveillance"],
+  ["complications", "Complications", "Évolution, gravité, suivi"],
+];
+/* blocs du formulaire de dossier, hors du composant pour garder le focus des champs */
+const EtapeD = ({ n, titre, children }) => (
+    <div className="flex gap-3 mb-5">
+      <span className="shrink-0 flex items-center justify-center text-xs" style={{ width: 24, height: 24, borderRadius: 99,
+        background: T.accentPale, color: T.accent, fontWeight: 800, marginTop: 1 }}>{n}</span>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm mb-2" style={{ fontWeight: 650 }}>{titre}</p>
+        {children}
+      </div>
+    </div>
+);
+const PuceD = ({ on, onClick, children }) => (
+    <button onClick={onClick} className="px-3 py-1.5 text-xs shrink-0"
+      style={{ borderRadius: 9, fontWeight: on ? 650 : 500, background: on ? T.accentPale : "transparent",
+        color: on ? T.ink : T.ink2, border: `1px solid ${on ? T.accent : T.line}` }}>{children}</button>
+);
 function LanceurDossier({ items, colleges, onLancer }) {
   const [rech, setRech] = useState("");
   const [choisi, setChoisi] = useState(null);
-  const [consigne, setConsigne] = useState("");
+  const [orient, setOrient] = useState("equilibre");
+  const [difficile, setDifficile] = useState(false);
+  const [precision, setPrecision] = useState("");
+  const [voirPrecision, setVoirPrecision] = useState(false);
   const trouves = rech.trim() ? items.filter((i) => correspond(i, rech)).sort((a, b) => a.numero - b.numero).slice(0, 6) : [];
   const fragiles = items.filter((i) => (i.comp || 0) > 0 && (i.comp || 0) < 4);
+  const recents = lireRecents().map((id) => items.find((i) => i.id === id)).filter(Boolean).slice(0, 3);
+  const etoiles = items.filter((i) => i.etoile && !recents.includes(i)).slice(0, 3);
   const hasard = () => {
     const l = fragiles.length ? fragiles : items.filter((i) => (i.comp || 0) > 0);
     if (l.length) setChoisi(l[Math.floor(Math.random() * l.length)]);
   };
   const col = choisi ? colleges.find((c) => c.id === choisi.collegeId) : null;
+  const lancer = () => {
+    const o = ORIENTATIONS.find((x) => x[0] === orient);
+    const consigne = [orient !== "equilibre" ? `Dossier axé sur : ${o[1].toLowerCase()} (${o[2].toLowerCase()})` : "",
+      difficile ? "Niveau difficile : pièges classiques, diagnostics différentiels proches" : "", precision.trim()].filter(Boolean).join(". ");
+    onLancer(choisi, consigne);
+  };
   return (
-    <div className="mb-6 p-4 ombre" style={{ background: T.card, borderRadius: 16 }}>
-      <div className="flex items-center gap-2 mb-1">
-        <Ic n="sparkle" s={18} c={T.accent} />
-        <span style={{ fontSize: 16, fontWeight: 650 }}>Dossier progressif</span>
-      </div>
-      <p className="text-xs mb-3" style={{ color: T.ink2, lineHeight: 1.5 }}>
-        7 questions au plus, révélées une à une. Correction et note EDN à la fin.
-      </p>
-      <CodeIA />
-      {choisi ? (
-        <div className="flex items-center gap-2 mb-3 px-3 py-2.5" style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.line}` }}>
-          <span className="shrink-0" style={{ width: 8, height: 8, borderRadius: 99, background: col ? pal(col.nom).fg : T.line }} />
-          <span className="flex-1 min-w-0 text-sm truncate"><b>{choisi.numero}.</b> {choisi.titre}</span>
-          <button onClick={() => setChoisi(null)} style={{ color: T.ink2 }}><Ic n="close" s={16} /></button>
+    <div className="mb-6 ombre" style={{ background: T.card, borderRadius: 18, padding: "18px 18px 16px" }}>
+      <div className="flex items-center gap-3 mb-5">
+        <span className="flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: 12,
+          background: `linear-gradient(160deg, ${T.accent}, #3F7FD6)`, color: "#fff" }}><Ic n="sparkle" s={20} /></span>
+        <div>
+          <p style={{ fontSize: 17, fontWeight: 650, letterSpacing: "-0.01em" }}>Nouveau dossier progressif</p>
+          <p className="text-xs" style={{ color: T.ink2 }}>7 questions révélées une à une · correction et note EDN à la fin</p>
         </div>
-      ) : (
-        <>
-          <div className="flex gap-2 mb-2">
-            <input value={rech} onChange={(e) => setRech(e.target.value)} placeholder="Item : numéro ou mot-clé"
-              className="flex-1 min-w-0 px-3 py-2.5 text-sm" style={{ borderRadius: 10, border: `1px solid ${T.line}`, background: T.paper }} />
-            <button onClick={hasard} className="px-3 text-xs shrink-0" style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 600 }}>
-              Au hasard
-            </button>
+      </div>
+      {!lireCodeIA() && <CodeIA />}
+
+      <EtapeD n="1" titre="Sur quel item ?">
+        {choisi ? (
+          <div className="flex items-center gap-3 px-3 py-2.5" style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.accent}66` }}>
+            <span className="shrink-0 text-center" style={{ width: 36, fontSize: 15, fontWeight: 800 }}>{choisi.numero}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm truncate" style={{ fontWeight: 600 }}>{choisi.titre}</span>
+              {col && <span className="flex items-center gap-1.5 text-xs" style={{ color: T.ink2 }}>
+                <span style={{ width: 6, height: 6, borderRadius: 99, background: pal(col.nom).fg }} />{col.nom}</span>}
+            </span>
+            <button onClick={() => setChoisi(null)} className="text-xs px-2 py-1" style={{ color: T.accent, fontWeight: 600 }}>Changer</button>
           </div>
-          {trouves.map((i) => (
-            <button key={i.id} onClick={() => { setChoisi(i); setRech(""); }} className="w-full text-left text-sm px-3 py-2"
-              style={{ borderRadius: 8, color: T.ink }}><b style={{ color: T.ink2 }}>{i.numero}</b> {i.titre}</button>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 px-3 mb-2" style={{ height: 42, borderRadius: 12, background: T.paper, border: `1px solid ${T.line}` }}>
+              <Ic n="search" s={16} c={T.ink2} />
+              <input value={rech} onChange={(e) => setRech(e.target.value)} placeholder="Numéro ou nom de l'item"
+                className="flex-1 min-w-0 text-sm" style={{ background: "transparent", border: "none", outline: "none" }} />
+            </div>
+            {trouves.length > 0 ? (
+              <div style={{ background: T.paper, borderRadius: 12, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+                {trouves.map((i, k) => (
+                  <button key={i.id} onClick={() => { setChoisi(i); setRech(""); }} className="w-full text-left flex gap-3 px-3 py-2.5 text-sm"
+                    style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                    <b style={{ width: 30, color: T.ink2 }}>{i.numero}</b><span className="truncate">{i.titre}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                <PuceD onClick={hasard}>Au hasard parmi mes items fragiles</PuceD>
+                {[...recents, ...etoiles].map((i) => (
+                  <PuceD key={i.id} onClick={() => setChoisi(i)}>{i.etoile ? "★ " : ""}{i.numero}. {i.titre.length > 28 ? i.titre.slice(0, 28) + "…" : i.titre}</PuceD>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </EtapeD>
+
+      <EtapeD n="2" titre="Quel type de dossier ?">
+        <div className="grid gap-1.5 mb-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>
+          {ORIENTATIONS.map(([v, l, d]) => (
+            <button key={v} onClick={() => setOrient(v)} className="text-left px-3 py-2"
+              style={{ borderRadius: 11, background: orient === v ? T.accentPale : T.paper, border: `1px solid ${orient === v ? T.accent : T.line}` }}>
+              <span className="block text-sm" style={{ fontWeight: 650, color: orient === v ? T.ink : T.ink }}>{l}</span>
+              <span className="block text-xs" style={{ color: T.ink2, lineHeight: 1.35 }}>{d}</span>
+            </button>
           ))}
-          {!rech && <p className="text-xs mb-1" style={{ color: T.ink2 }}>« Au hasard » pioche parmi tes items fragiles.</p>}
-        </>
-      )}
-      <input value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="Demande particulière (facultatif) : plus difficile, axé prise en charge…"
-        className="w-full px-3 py-2.5 text-sm mb-3 mt-1" style={{ borderRadius: 10, border: `1px solid ${T.line}`, background: T.paper }} />
-      <button disabled={!choisi} onClick={() => onLancer(choisi, consigne.trim())} className="w-full py-3 text-sm"
-        style={{ borderRadius: 12, fontWeight: 700, background: choisi ? T.accent : T.paper, color: choisi ? "#fff" : T.ink2 }}>
-        Lancer le dossier
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs" style={{ color: T.ink2 }}>Niveau</span>
+          <PuceD on={!difficile} onClick={() => setDifficile(false)}>Standard</PuceD>
+          <PuceD on={difficile} onClick={() => setDifficile(true)}>Difficile</PuceD>
+          {!voirPrecision && (
+            <button onClick={() => setVoirPrecision(true)} className="text-xs ml-auto" style={{ color: T.accent, fontWeight: 600 }}>+ Ajouter une précision</button>
+          )}
+        </div>
+        {voirPrecision && (
+          <input value={precision} onChange={(e) => setPrecision(e.target.value)} autoFocus
+            placeholder="Ex. rétrécissement aortique, patient âgé, axé sur l'échographie…"
+            className="w-full px-3 py-2.5 text-sm mt-2" style={{ borderRadius: 11, border: `1px solid ${T.line}`, background: T.paper }} />
+        )}
+      </EtapeD>
+
+      <button disabled={!choisi} onClick={lancer} className="w-full py-3.5 text-sm"
+        style={{ borderRadius: 13, fontWeight: 700, background: choisi ? T.accent : T.paper, color: choisi ? "#fff" : T.ink2,
+          border: choisi ? "none" : `1px solid ${T.line}` }}>
+        {choisi ? `Lancer le dossier · item ${choisi.numero}` : "Choisis d'abord un item"}
       </button>
     </div>
   );
 }
-
-/* ================== rangement d'une entrée du carnet ================== */
-
-/* Mots-clés cliniques → collège. Racines sans accents : « coronar » trouve
-   coronarien, coronaire… Les sigles courts (avc, idm, bpco) doivent être
-   écrits tels quels. */
-const MOTS_COLLEGES = {
-  "Cardiologie": "infarctus idm sca coronar angor tropo ecg fibrillation fa flutter tachycard bradycard bav insuffisance-cardiaque hta hypertension valv valvul rao retrecissement-aortique mitral endocard pericard myocard souffle syncope aomi arteriopathie anevrysm tvp phlebit thrombose-veineuse embolie-pulmonaire anticoag avk aod statine cardi aort stent pontage bnp echocard palpitation douleur-thoracique",
-  "Pneumologie": "bpco asthm pneumo pneumon bronch pleur epanchement dyspn toux hemopt spiro efr poumon pulmon apnee saos oxygen fibrose nodule gazometr emphysem bronchectas",
-  "Neurologie": "avc ait accident-vasculaire thrombolys thrombectom epilep convuls parkinson sep sclerose-en-plaques alzheim demence migrain cephal neuropath guillain myasth hemipleg aphasi tremblement deficit-moteur cereb nerf neurolog hematome-sous-dural moelle",
-  "Gynécologie-obstétrique": "grossess enceinte obstetr accouch partum preeclamp eclamp contracep pilule sterilet menopau endometr uter ovair sein mammo frottis hpv gyneco ivg fausse-couche geu amenorrh metrorrag menorrag prenatal cesar infertil sterilite fcs placenta foetus gestation hcg",
-  "Pédiatrie": "enfant nourrisson nouveau-ne bebe pediatr bronchiolit laryngit croissance puberte kawasaki invagination deshydrat allaitement rachitisme scarlatine varicelle rougeole febril neonat mucoviscid",
-  "Psychiatrie et addictologie": "depress suicid schizo bipol psych anxi panique toc phobi alcool addict cannabis tabac opiac sevrage delir anorexie boulimi insomni antidepress neurolept lithium tdah autism trouble-de-la-personnalite stress-post",
-  "Ophtalmologie": "oeil yeux ophtalm glaucom cataract retin dmla uveit conjonctiv kerat strabism vision visuel acuite diplopi paupi fond-d-oeil oculaire cornee",
-  "ORL et chirurgie maxillo-faciale": "orl otite oreille surdit audit vertig acouphen sinusit rhin angine pharyn laryn dysphon amygdal epistax paralysie-faciale facial parotid saliv adenopath cervical nez mastoid cholesteat maxillo dent cou",
-  "Dermatologie": "peau derm eczema psoria urticair acne melanom naevus basocell spinocell prurit erythem pemphig ulcere-de-jambe gale mycose teigne angiome alopecie toxidermi lyell dress cutane lesion-elementaire",
-  "Gériatrie et médecine physique": "sujet-age geriat chute escarre confusion polymedic autonomie dependance ehpad handicap reeducation mpr grabataire personne-agee vieilliss",
-  "Douleur et soins palliatifs": "douleur antalg morphin opioid palliat fin-de-vie sedation deuil soins-de-support",
-  "Maladies infectieuses": "infect fievre sepsis septic antibio vih sida tuberc paludism meningit grippe covid zona herpes syphilis ist chlamyd gonoc lyme borreli toxoplasm cmv ebv mononucleos bacteri viral virus parasit vaccin voyage purpura-fulminans",
-  "Immunologie et médecine interne": "lupus vascularit horton sclerodermi sjogren sarcoid allerg anaphyla immun amylos polymyalg myosite behcet systemi auto-anticorps",
-  "Rhumatologie": "rhumat arthrit polyarthrit spondyl goutte arthros lombalg lombo sciatiq cervicalg osteopor paget tendin epaule genou hanche chondrocalc monoarthrit",
-  "Hématologie": "anemi hemato leucem lymphom myelom thrombopen thrombocyt purpura hemophil coagul transfus polyglobul neutropen agranulocyt drepanocyt thalassem ferritin carence-martiale martial b12 hemolys cid splenomeg hemogramme",
-  "Endocrinologie et nutrition": "diabet insulin hypoglyc hyperglyc thyro basedow hashimoto surren cushing addison cortiso hypophys prolactin acromegal obesit denutrition nutrition lipid cholesterol dyslipid hypercalc hypocalc parathyr pheochromo gynecomast endocr",
-  "Néphrologie": "rein renal nephr dialys creatinin proteinur glomerul nephrotique kaliem natrem hyponatr hypernatr acidose alcalose ionogramme polykyst irc ira oedeme",
-  "Urologie": "urolog prostat vessie vesical lithiase colique-nephretique retention-urinaire incontinence hematur testicul scrot torsion psa cystit pyelo erect bourse",
-  "Hépato-gastro-entérologie et chirurgie digestive": "hepat cirrhos foie ictere cholestas pancreat colon rect crohn rch mici diarrh constip rgo reflux ulcere-gastr estomac gastr oesophag dysphagie digestiv occlusion appendic sigmoidit diverticul hernie cholecyst vesicule biliair ascite proctolog hemorroid fissure-anale celiaq abdom vomiss",
-  "Cancérologie": "cancer tumeur oncolog chimio radiotherap metasta carcinom sarcome marqueur-tumoral immunotherap neoplas paraneoplas",
-  "Thérapeutique et pharmacologie": "medicament pharmaco posologie interaction indesirable iatrogen prescription ains corticoid antiagreg diuretiq antihypert betabloq iec ara2 ordonnance pharmacovigil generique",
-  "Réanimation et urgences": "urgence rea choc arret-cardiaque acr reanimation detresse-respiratoire intubation polytrauma brulure intoxication noyade hypotherm coma oap etat-de-mal hemorragie traumatisme-cranien cranien",
-  "Orthopédie et traumatologie": "fractur luxation entorse ortho trauma plaie osteomyel arthrite-septique syndrome-des-loges cheville poignet femur rachis boiterie scoliose osteosynth pseudarthr osseu",
-  "Santé publique et médecine légale": "sante-publique epidemio depistage prevention certificat deces ethique secret-medical responsabilite droit violence maltraitance medecine-legale legal incidence prevalence biostat lecture-critique lca essai sensibilite specificite vpp risque-relatif cohorte relation-medecin annonce",
-};
-
-/* Devine où ranger un texte : items probables et collèges probables. */
-/* Sigles courants développés avant la recherche dans les titres d'items. */
-const SIGLES = {
-  sca: "syndrome coronarien aigu", idm: "infarctus myocarde coronarien", avc: "accident vasculaire cerebral",
-  ait: "accident ischemique transitoire", bpco: "bronchopneumopathie chronique obstructive", hta: "hypertension arterielle",
-  ic: "insuffisance cardiaque", fa: "fibrillation atriale", ep: "embolie pulmonaire", tvp: "thrombose veineuse",
-  oma: "otite moyenne aigue", irc: "insuffisance renale chronique", ira: "insuffisance renale aigue",
-  rgo: "reflux gastro oesophagien", mici: "maladies inflammatoires chroniques intestin", pr: "polyarthrite rhumatoide",
-  spa: "spondyloarthrite", sep: "sclerose plaques", geu: "grossesse extra uterine", ivg: "interruption volontaire grossesse",
-  oap: "oedeme aigu poumon", acr: "arret cardiaque", hsa: "hemorragie meningee", dt1: "diabete", dt2: "diabete",
-  hba1c: "diabete", saos: "apnees sommeil", lca: "lecture critique article", tsh: "thyroide", psa: "prostate",
-  vih: "infection vih", ist: "infections sexuellement transmissibles", dmla: "degenerescence maculaire",
-  cid: "coagulation intravasculaire", pti: "purpura thrombopenique", ecg: "electrocardiogramme", tc: "traumatisme cranien",
-};
 
 function devinerRangement(texte, items, colleges) {
   const brut0 = sansAccent(String(texte || "").toLowerCase());
