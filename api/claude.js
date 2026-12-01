@@ -6,6 +6,9 @@
      CODE_APP                 un mot de passe de ton choix    (fortement conseillé)
      ANTHROPIC_WORKSPACE_ID   seulement si ta clé n'est liée à aucun workspace
      MODELE                   facultatif, par défaut claude-sonnet-5-5
+
+   Les consignes des fiches et des dossiers sont envoyées par l'application
+   (mode « consignes ») : pour changer leur format, seul index.html change.
 */
 
 const MODELE = process.env.MODELE || "claude-sonnet-5-5";
@@ -115,8 +118,16 @@ module.exports = async function handler(req, res) {
   let corps = req.body;
   if (typeof corps === "string") { try { corps = JSON.parse(corps); } catch (e) { corps = {}; } }
   const { mode, donnees } = corps || {};
-  const M = MODES[mode];
-  if (!M) return res.status(400).json({ erreur: "Demande inconnue." });
+  /* « consignes » : les instructions viennent de l'application, qui peut ainsi
+     changer le format des fiches et des dossiers sans toucher à ce fichier. */
+  const M = mode === "consignes"
+    ? {
+        max: Math.min(Number((donnees || {}).max) || 4000, 8000),
+        system: String((donnees || {}).system || "").slice(0, 20000),
+        user: (d) => String(d.message || "").slice(0, 40000),
+      }
+    : MODES[mode];
+  if (!M || (mode === "consignes" && !M.system)) return res.status(400).json({ erreur: "Demande inconnue." });
 
   const entetes = {
     "content-type": "application/json",
