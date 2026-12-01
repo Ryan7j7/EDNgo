@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v120";
+const VERSION = "v121";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -5894,7 +5894,7 @@ function App() {
       try {
         const d = JSON.parse((await window.storage.get(KEY)).value);
         if (d.colleges?.length) setColleges(d.colleges);
-        if (d.items?.length) setItems(d.items);
+        if (d.items?.length) setItems(reclasserQcm(d.items));
         setCartes(d.cartes || []); setQcms(d.qcms || []);
         setAnnales(d.annales || []); setResultats(d.resultats || []);
         setErreurs(d.erreurs || []);
@@ -6235,7 +6235,7 @@ function App() {
         /* sauvegarde complète : elle contient des items ou des collèges */
         if (!Array.isArray(d) && (Array.isArray(d.items) || Array.isArray(d.colleges))) {
           if (d.colleges?.length) setColleges(d.colleges);
-          if (d.items?.length) setItems(d.items);
+          if (d.items?.length) setItems(reclasserQcm(d.items));
           setCartes(d.cartes || []); setQcms(d.qcms || []);
           setAnnales(d.annales || []); setResultats(d.resultats || []);
           setErreurs(d.erreurs || []);
@@ -7379,8 +7379,8 @@ const ecart = (d) => d ? Math.round((new Date(auj() + "T12:00:00") - new Date(d 
 const RES_QCM = [
   null,
   { v: 1, nom: "Ratés",   court: "< 50 %",  bg: "#8E2F26", fg: "#FFE4E0", bord: "#E4685D" },
-  { v: 2, nom: "Moyens",  court: "50–80 %", bg: "#9A5312", fg: "#FFE8CE", bord: "#E08A2E" },
-  { v: 3, nom: "Réussis", court: "≥ 80 %",  bg: "#1E7A5C", fg: "#DEF7EC", bord: "#35B48C" },
+  { v: 2, nom: "Moyens",  court: "50–74 %", bg: "#9A5312", fg: "#FFE8CE", bord: "#E08A2E" },
+  { v: 3, nom: "Réussis", court: "≥ 75 %",  bg: "#1E7A5C", fg: "#DEF7EC", bord: "#35B48C" },
 ];
 const CAUSES_QCM = [
   { k: "notion",    nom: "Notion pas sue",        ic: "?",
@@ -7404,7 +7404,11 @@ const pctDeScore = (t) => {
   const p = m[2] ? (parseFloat(m[1]) / parseFloat(m[2])) * 100 : parseFloat(m[1]);
   return isFinite(p) && p >= 0 && p <= 100 ? Math.round(p) : null;
 };
-const resDePct = (p) => (p === null ? 0 : p >= 80 ? 3 : p >= 50 ? 2 : 1);
+/* seuils : réussi à partir de 75 %, moyen à partir de 50 % */
+const resDePct = (p) => (p === null ? 0 : p >= 75 ? 3 : p >= 50 ? 2 : 1);
+/* les scores déjà notés sont reclassés avec les seuils actuels */
+const reclasserQcm = (l) => (l || []).map((i) => !(i.qcm || []).some((q) => typeof q.p === "number") ? i
+  : { ...i, qcm: i.qcm.map((q) => (typeof q.p === "number" ? { ...q, r: resDePct(q.p) } : q)) });
 const resDeScore = (t) => resDePct(pctDeScore(t));
 /* Croise la compréhension du cours et le dernier résultat aux QCM. */
 function diagQcm(it) {
@@ -7691,7 +7695,7 @@ function Panneau({ item, colleges, scores, planifie, onPoser, onNote, onOuvrir, 
             {qs.length > 0 && (
               <div className="mb-2" style={{ background: T.paper, borderRadius: 14, padding: "8px 8px 4px" }}>
                 <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }}>
-                  {[[80, "#35B48C"], [50, "#E08A2E"]].map(([p, cl]) => (
+                  {[[75, "#35B48C"], [50, "#E08A2E"]].map(([p, cl]) => (
                     <g key={p}>
                       <line x1={G} x2={W - D2} y1={yP(p)} y2={yP(p)} stroke={cl} strokeOpacity="0.35" strokeDasharray="3 4" />
                       <text x={G - 5} y={yP(p) + 3} fontSize="9" fill={cl} textAnchor="end">{p}</text>
