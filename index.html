@@ -475,7 +475,7 @@ const CATALOGUE = {
   ],
 };
 
-const VERSION = "v121";
+const VERSION = "v126";
 const ONGLETS = [
   ["accueil",   "Accueil",   "◆", "Ta journée",         "#54A9EA", "#1A1C1E"],
   ["todo",      "Planning",   "◷", "Planning",           "#F0A63C", "#211A0F"],
@@ -2972,7 +2972,7 @@ function GestionEcheances({ echeances, colleges, items, onMaj, onFermer }) {
   );
 }
 
-function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, onNote, notesJour = {}, onNoteJour, repousses = {}, onReporter, echeances, onEcheances }) {
+function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, onNote, notesJour = {}, onNoteJour, repousses = {}, onReporter, echeances, onEcheances, erreurs = [], seulGrille = false }) {
   const [debutSem, setDebutSem] = useState(() => lundiDe(new Date()));
   const [jour, setJour] = useState(() => iso(new Date()));
   const [creneau, setCreneau] = useState(null);
@@ -3210,6 +3210,8 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
 
   return (
     <div>
+      {/* seulGrille : l'accueil n'affiche que la grille horaire du jour */}
+      {!seulGrille && (<>
       {/* ===== 1. Les jours, qui défilent au doigt ===== */}
       <div ref={bande} className="mb-4"
         style={{ display: "flex", gap: 6, overflowX: "auto", overflowY: "hidden", scrollSnapType: "x proximity",
@@ -3534,7 +3536,8 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
         </button>
       )}
 
-      <div className="lg:flex lg:gap-4 lg:items-start">
+      </>)}
+      <div className={seulGrille ? "" : "lg:flex lg:gap-4 lg:items-start"}>
       <div ref={zone} className="ombre lg:flex-1 lg:min-w-0"
         style={{ background: T.card, borderRadius: 16, maxHeight: "70vh", scrollBehavior: "smooth",
           overflow: glisse ? "hidden" : "auto", overscrollBehavior: "contain" }}>
@@ -3763,8 +3766,9 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
         </div>
       </div>
 
-      <div className="lg:w-72 lg:shrink-0 mt-4 lg:mt-0">
+      <div className={seulGrille ? "mt-3" : "lg:w-72 lg:shrink-0 mt-4 lg:mt-0"}>
         {/* Bloc-notes libre, propre à la journée affichée. */}
+        {!seulGrille && (
         <div className="ombre mb-3" style={{ background: T.card, borderRadius: 16, padding: "14px 15px" }}>
           <div className="flex items-center justify-between mb-1">
             <span style={{ fontFamily: serif, fontSize: 16 }}>Notes du jour</span>
@@ -3797,6 +3801,7 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
             </p>
           )}
         </div>
+        )}
 
         {(() => {
           const tache = taches.find((t) => t.id === noter);
@@ -3858,19 +3863,20 @@ function Planning({ taches, onMaj, items, colleges, onOuvrirItem, onComprendre, 
           );
         })()}
 
-        <ColonneRevisions items={items} colleges={colleges} jour={jour} taches={taches}
-          onOuvrirItem={onOuvrirItem} onPoser={placerRevision}
-          idsFiltre={idsFiltre} repousses={repousses} onReporter={onReporter} />
+        {!seulGrille && (
+        <ColonnePistes items={items} colleges={colleges} jour={jour} taches={taches} erreurs={erreurs}
+          onOuvrirItem={onOuvrirItem} onPoser={(i) => placerRevision(i)} idsFiltre={idsFiltre} />
+        )}
       </div>
       </div>
 
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs" style={{ color: T.ink2 }}>
+      {!seulGrille && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs" style={{ color: T.ink2 }}>
         <span><b style={{ color: T.ink }}>Appuie</b> sur une heure libre pour y ajouter un item</span>
         <span><b style={{ color: T.ink }}>Glisse</b> un bloc pour le déplacer</span>
         <span><b style={{ color: T.ink }}>Tire</b> sa barre du bas pour changer sa durée</span>
         <span><b style={{ color: T.ink }}>Coche</b> le rond pour noter ta compréhension</span>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -5857,6 +5863,10 @@ function App() {
   const [fichesIA, setFichesIA] = useState([]);
   const [ficheOuverte, setFicheOuverte] = useState(null);
   const [dossierIA, setDossierIA] = useState(null);
+  const [rechercheOuverte, setRechercheOuverte] = useState(false);
+  const [hubItem, setHubItem] = useState(null);
+  const [ficheACreer, setFicheACreer] = useState(null);
+  const [exoLibre, setExoLibre] = useState(false);
   const [echec, setEchec] = useState(false);
   const [poids, setPoids] = useState(0);
   const [place, setPlace] = useState(null);
@@ -6423,34 +6433,24 @@ function App() {
             <Ic n="back" s={22} />
           </button>
         ) : <span style={{ width: 6 }} />}
-        {chercheOuvert || q ? (
-          <div className="flex-1 min-w-0 flex items-center gap-2 px-3"
-            style={{ height: 38, borderRadius: 12, background: T.card, border: `1px solid ${T.line}` }}>
-            <Ic n="search" s={16} c={T.ink2} />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Item, numéro, mot-clé…"
-              className="flex-1 min-w-0 text-sm" style={{ background: "transparent", border: "none", outline: "none" }} />
-            <button onClick={() => { setQ(""); setChercheOuvert(false); }} aria-label="Fermer la recherche" style={{ color: T.ink2 }}>
-              <Ic n="close" s={16} />
-            </button>
-          </div>
-        ) : (
-          <>
-            <span className="flex-1 min-w-0 truncate" style={{ fontSize: 17, fontWeight: 650, letterSpacing: "-0.015em" }}>
-              {vue === "accueil" && !college && !item && !session
-                ? <>EDN Go <span style={{ fontSize: 11, fontWeight: 500, color: T.ink2, marginLeft: 4 }}>{VERSION}</span></>
-                : ongletBarre(vue) === "exercice" ? "Exercices" : (ONGLETS.find(([v]) => v === vue) || ["", "EDN Go"])[1]}
-            </span>
-            <button onClick={() => setChercheOuvert(true)} aria-label="Rechercher"
-              className="flex items-center justify-center shrink-0" style={{ width: 40, height: 40, borderRadius: 12, color: T.ink }}>
-              <Ic n="search" s={20} />
-            </button>
-          </>
-        )}
+        <span className="hidden md:block shrink-0 truncate" style={{ fontSize: 17, fontWeight: 650, letterSpacing: "-0.015em", maxWidth: 220 }}>
+          {vue === "accueil" && !college && !item && !session
+            ? <>EDN Go <span style={{ fontSize: 11, fontWeight: 500, color: T.ink2, marginLeft: 4 }}>{VERSION}</span></>
+            : ongletBarre(vue) === "exercice" ? "Exercices" : (ONGLETS.find(([v]) => v === vue) || ["", "EDN Go"])[1]}
+        </span>
+        {!session ? (
+          <button onClick={() => setRechercheOuverte(true)} aria-label="Rechercher"
+            className="flex-1 min-w-0 mx-auto flex items-center gap-2.5 px-3.5 text-left"
+            style={{ maxWidth: 560, height: 40, borderRadius: 12, background: T.card, border: `1px solid ${T.line}`, color: T.ink2 }}>
+            <Ic n="search" s={17} c={T.ink2} />
+            <span className="flex-1 min-w-0 truncate text-sm">Item, numéro ou maladie…</span>
+          </button>
+        ) : <span className="flex-1" />}
         {!session && (
           <Cloche echeances={echeancesVues} items={items} colleges={colleges} taches={taches} repousses={repousses}
             rattrapage={rattrapage} onRattrapage={lancerRattrapage} onExporter={exporter}
             onPlanning={() => { setMenu(false); setCollegeId(null); setItemId(null); setVue("todo"); }}
-            onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); if (!it) return; setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
+            onOuvrirItem={(id) => setHubItem(id)} />
         )}
       </div>
       </header>
@@ -6468,7 +6468,7 @@ function App() {
                 <button key={v} aria-label={l}
                   onClick={() => {
                     if (v === "plus") return setMenu(!menu);
-                    setVue(v); setCollegeId(null); setItemId(null); setQ(""); setChercheOuvert(false); setMenu(false);
+                    setVue(v); setCollegeId(null); setItemId(null); setQ(""); setChercheOuvert(false); setMenu(false); setExoLibre(false);
                     try { window.scrollTo({ top: 0 }); } catch (e) {}
                   }}
                   className="flex-1 flex flex-col items-center justify-center"
@@ -6522,6 +6522,27 @@ function App() {
         </div>
       )}
 
+      {rechercheOuverte && (
+        <Recherche items={items} colleges={colleges} fiches={fichesIA}
+          onFermer={() => setRechercheOuverte(false)}
+          onItem={(id) => { setRechercheOuverte(false); setHubItem(id); }}
+          onFiche={(id) => { setRechercheOuverte(false); setHubItem(null); setFicheOuverte(id); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
+          onCreerFiche={(t) => { setRechercheOuverte(false); setFicheOuverte(null); setFicheACreer({ texte: t, n: Date.now() }); setCollegeId(null); setItemId(null); setVue("fichesia"); }} />
+      )}
+      {hubItem && (() => {
+        const it = items.find((x) => x.id === hubItem);
+        if (!it) return null;
+        return (
+          <HubItem item={it} colleges={colleges} fiches={fichesIA} erreurs={erreurs} nbExos={exos(it.id).length}
+            onFermer={() => setHubItem(null)}
+            onDossier={(x) => setDossierIA({ itemId: x.id, consigne: "", n: Date.now() })}
+            onEntrainer={(id) => { const p = exos(id).sort(() => Math.random() - 0.5).slice(0, 20); if (!p.length) return; setHubItem(null); setSession(p); }}
+            onFiche={(id) => { setHubItem(null); setFicheOuverte(id); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
+            onCreerFiche={(x) => { setHubItem(null); setFicheOuverte(null); setFicheACreer({ texte: x.titre, itemId: x.id, n: Date.now() }); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
+            onOuvrirComplet={(id) => { setHubItem(null); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }}
+            onEtoile={basculerEtoile} onNotionFait={basculerNotion} />
+        );
+      })()}
       {dossierIA && (() => {
         const it = items.find((x) => x.id === dossierIA.itemId);
         if (!it) return null;
@@ -6626,11 +6647,23 @@ function App() {
               return c;
             })}
             onNote={(id, v) => setItems((l) => l.map((i) => i.id === id ? { ...i, note: v } : i))}
-            onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
+            erreurs={erreurs}
+            onOuvrirItem={(id) => setHubItem(id)} />
         ) : vue === "exercice" ? (
-          <Exercice items={items} colleges={colleges} cartes={cartes} qcms={qcms} resultats={resultats}
-            onRattrapage={lancerRattrapage}
-            onLancer={(p) => p.length ? setSession(p) : setAlerte("Aucun exercice ne correspond à ce choix.")} />
+          exoLibre ? (
+            <>
+              <button onClick={() => setExoLibre(false)} className="flex items-center gap-1 text-sm mb-3" style={{ color: T.ink2 }}>
+                <Ic n="back" s={16} /> Toutes les façons de s'entraîner
+              </button>
+              <Exercice items={items} colleges={colleges} cartes={cartes} qcms={qcms} resultats={resultats}
+                onRattrapage={lancerRattrapage}
+                onLancer={(p) => p.length ? setSession(p) : setAlerte("Aucun exercice ne correspond à ce choix.")} />
+            </>
+          ) : (
+            <EntreeExercices nbExos={cartes.length + qcms.length} rattrapage={rattrapage} revision={revision}
+              onDossier={() => setVue("dossiers")} onDossiers={() => setVue("dossiers")}
+              onRevision={lancerRevision} onRattrapage={lancerRattrapage} onLibre={() => setExoLibre(true)} />
+          )
         ) : vue === "ai" ? (
           <MyAI items={items} colleges={colleges} resultats={resultats} />
         ) : vue === "horloge" ? (
@@ -6640,6 +6673,7 @@ function App() {
         ) : vue === "fichesia" ? (
           <FichesIA fiches={fichesIA} onMaj={setFichesIA} items={items} colleges={colleges}
             ouverte={ficheOuverte} onOuvrir={setFicheOuverte}
+            aCreer={ficheACreer} onCree={() => setFicheACreer(null)}
             onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); if (!it) return; setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
         ) : vue === "dossiers" ? (
           <>
@@ -6685,7 +6719,7 @@ function App() {
               if (d) c[id] = d; else delete c[id];
               return c;
             })}
-            onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }}
+            onOuvrirItem={(id) => setHubItem(id)}
             testes={testes} solides={solides} jours={resultats7}
             nbExos={cartes.length + qcms.length} nbAnnales={annales.length}
             onSession={lancerSessionFaible} onSessionCollege={lancerSessionCollege}
@@ -6876,11 +6910,20 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
 
   return (
     <div>
+      {/* La journée et l'échéance côte à côte : tout se voit sans défiler. */}
+      <div className="grid gap-3 mb-4 md:grid-cols-5" style={{ alignItems: "start" }}>
+        <div className="md:col-span-3">
+          <Planning seulGrille taches={taches} onMaj={onTaches} items={items} colleges={colleges}
+            onOuvrirItem={onOuvrirItem} onComprendre={onComprendre} onNote={onNoteItem}
+            notesJour={notesJour} onNoteJour={onNoteJour} repousses={repousses} onReporter={onReporter}
+            echeances={echeances} onEcheances={onEcheances} erreurs={erreurs} />
+        </div>
+        <div className="md:col-span-2">
       {/* La prochaine échéance, en grand. Les rappels sont dans la cloche. */}
       {(() => {
         const ex = prochaineEcheance(echeances, auj());
         if (!ex) return (
-          <button onClick={onPlanning} className="w-full text-left ombre mb-4 doux"
+          <button onClick={onPlanning} className="w-full text-left ombre mb-3 doux"
             style={{ background: T.card, borderRadius: 16, padding: "16px 18px" }}>
             <span className="block text-xs uppercase" style={{ letterSpacing: "0.1em", color: T.ink2 }}>Prochaine échéance</span>
             <span className="block mt-1" style={{ fontFamily: serif, fontSize: 20 }}>Aucune échéance prévue</span>
@@ -6894,7 +6937,7 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         const vusE = l.filter((i) => (i.comp || 0) > 0).length;
         const pctE = l.length ? Math.round(l.reduce((s2, i) => s2 + Math.min(i.comp || 0, 4) / 4, 0) / l.length * 100) : 0;
         return (
-          <div className="ombre mb-4 vue" style={{ background: T.card, borderRadius: 16, padding: "18px 18px 16px" }}>
+          <div className="ombre mb-3 vue" style={{ background: T.card, borderRadius: 16, padding: "18px 18px 16px" }}>
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <span className="block text-xs uppercase" style={{ letterSpacing: "0.1em", color: T.ink2 }}>
@@ -6933,52 +6976,41 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         );
       })()}
 
-      {/* Le planning complet, pas une version réduite : tout ce qui est
-          possible dans l'onglet À faire l'est aussi depuis l'accueil. */}
-      <div className="mb-4">
-        <Planning taches={taches} onMaj={onTaches} items={items} colleges={colleges}
-          onOuvrirItem={onOuvrirItem}
-          onComprendre={onComprendre} onNote={onNoteItem}
-          notesJour={notesJour} onNoteJour={onNoteJour}
-          repousses={repousses} onReporter={onReporter}
-          echeances={echeances} onEcheances={onEcheances} />
-      </div>
 
-      {/* barre de progression, unique et reactive */}
-      <div className="p-5 mb-4 ombre" style={{ background: T.card, borderRadius: 16 }}>
-        <div className="flex items-end justify-between mb-3">
-          <div>
-            <p className="text-xs uppercase" style={{ letterSpacing: "0.1em", color: T.ink2 }}>Avancement du programme</p>
-            <p style={{ fontFamily: serif, fontSize: 40, lineHeight: 1.05, color: T.accent }}>{pct} %</p>
-            <p className="text-xs" style={{ color: T.ink2 }}>
-              {cnt[4]} item(s) bien compris · {vus} ouverts sur {items.length}
-            </p>
-          </div>
+          {/* matières : où j'en suis */}
+          {(() => {
+            const parCol = colleges.map((c) => {
+              const l = items.filter((i) => i.collegeId === c.id);
+              const p = l.length ? Math.round(l.reduce((s2, i) => s2 + Math.min(i.comp || 0, 4) / 4, 0) / l.length * 100) : 0;
+              return { c, p, vus: l.filter((i) => (i.comp || 0) > 0).length, n: l.length };
+            }).filter((x) => x.vus > 0).sort((a, b) => b.p - a.p);
+            return (
+              <div className="ombre" style={{ background: T.card, borderRadius: 16, padding: 16 }}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
+                  <span style={{ fontSize: 16, fontWeight: 650 }}>Avancement</span>
+                  <span className="text-xs" style={{ color: T.ink2 }}><b style={{ color: T.ink, fontSize: 15 }}>{pct} %</b> du programme · {vus}/{items.length} vus</span>
+                </div>
+                <div className="flex h-2 rounded-full overflow-hidden mb-3" style={{ background: "#222327" }}>
+                  {[4, 3, 2, 1].map((v) => cnt[v] > 0 && (
+                    <div key={v} title={`${NIVEAUX_C[v].nom} : ${cnt[v]}`} style={{ width: (cnt[v] / n) * 100 + "%", background: NIVEAUX_C[v].bord }} />
+                  ))}
+                </div>
+                {parCol.length === 0 ? (
+                  <p className="text-xs" style={{ color: T.ink2 }}>Colore des items dans la grille pour voir ton avancement par matière.</p>
+                ) : parCol.slice(0, 6).map(({ c, p, vus: v, n: tot }) => (
+                  <div key={c.id} className="flex items-center gap-2.5 mb-1.5">
+                    <span className="text-xs truncate" style={{ width: 118, color: T.ink2 }}>{c.nom}</span>
+                    <span className="flex-1" style={{ height: 6, borderRadius: 99, background: "#222327", overflow: "hidden" }}>
+                      <span className="block" style={{ width: p + "%", height: "100%", borderRadius: 99, background: pal(c.nom).fg }} />
+                    </span>
+                    <span className="text-xs shrink-0" style={{ width: 64, textAlign: "right", color: T.ink2 }}><b style={{ color: T.ink }}>{p}%</b> · {v}/{tot}</span>
+                  </div>
+                ))}
+                {parCol.length > 6 && <button onClick={onGrille} className="text-xs mt-1" style={{ color: T.accent, fontWeight: 600 }}>Toutes les matières dans la grille</button>}
+              </div>
+            );
+          })()}
         </div>
-
-        <div className="flex h-3.5 rounded-full overflow-hidden mb-3" style={{ background: "#222327" }}>
-          {[4, 3, 2, 1].map((v) => cnt[v] > 0 && (
-            <div key={v} className="doux" title={`${NIVEAUX_C[v].nom} : ${cnt[v]}`}
-              style={{ width: (cnt[v] / n) * 100 + "%", background: NIVEAUX_C[v].bord }} />
-          ))}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {[4, 3, 2, 1].map((v) => (
-            <span key={v} className="flex items-center gap-2 px-3 py-1.5" style={{ borderRadius: 999, background: NIVEAUX_C[v].bg }}>
-              <span className="text-xs" style={{ color: NIVEAUX_C[v].fg, opacity: 0.9 }}>{NIVEAUX_C[v].nom}</span>
-              <b className="text-xs" style={{ color: NIVEAUX_C[v].fg }}>{cnt[v]}</b>
-            </span>
-          ))}
-          <span className="flex items-center gap-2 px-3 py-1.5 text-xs"
-            style={{ borderRadius: 999, background: NIVEAUX_C[0].bg, color: NIVEAUX_C[0].fg }}>
-            Pas encore vu <b>{cnt[0]}</b>
-          </span>
-        </div>
-
-        <p className="text-xs mt-3" style={{ color: T.ink2 }}>
-          Chaque item pèse selon sa compréhension : un item bien compris compte pour un, un item fragile pour un quart.
-        </p>
       </div>
 
       {/* actions */}
@@ -7060,32 +7092,6 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         </div>
       )}
 
-
-      <p className="text-xs uppercase mb-2 mt-6" style={{ letterSpacing: "0.1em", color: T.ink2 }}>
-        Se tester sur un collège
-      </p>
-      <div className="flex flex-wrap gap-2 mb-2">
-        {colleges.map((c) => {
-          const ids = items.filter((i) => i.collegeId === c.id).map((i) => i.id);
-          const n = cartes.filter((x) => ids.includes(x.itemId)).length + qcms.filter((x) => ids.includes(x.itemId)).length;
-          const p = pal(c.nom);
-          return (
-            <button key={c.id} onClick={() => onSessionCollege(c.id)} disabled={!n}
-              className="px-4 py-2.5 text-xs doux flex items-center gap-2"
-              style={{
-                borderRadius: 999, fontWeight: 600,
-                background: n ? p.bg : "transparent", color: n ? p.fg : "#595E67",
-                border: `1px solid ${n ? "transparent" : T.line}`, cursor: n ? "pointer" : "default",
-              }}>
-              {c.nom}
-              {n > 0 && <span style={{ opacity: 0.7 }}>{n}</span>}
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-xs mb-5" style={{ color: T.ink2 }}>
-        {nbExos} exercices écrits · {nbAnnales} annales saisies
-      </p>
 
       {/* le reste est replie par defaut */}
       <button onClick={() => setDetails(!details)} className="text-sm mb-3" style={{ color: T.accent }}>
@@ -9443,6 +9449,414 @@ function erreursEnTexte(liste, items, titre) {
 
 /* Devine les items concernés par un texte libre : un numéro cité, puis les
    mots significatifs communs avec les intitulés. */
+/* ================== recherche unique et page outils de l'item ================== */
+
+const CLE_RECENTS = "edngo-recents";
+const lireRecents = () => { try { return JSON.parse(localStorage.getItem(CLE_RECENTS) || "[]"); } catch (e) { return []; } };
+const noterRecent = (id) => {
+  try { localStorage.setItem(CLE_RECENTS, JSON.stringify([id, ...lireRecents().filter((x) => x !== id)].slice(0, 6))); } catch (e) {}
+};
+
+/* Une seule barre : un numéro ou un nom d'item ouvre ses outils ; une maladie
+   retrouve sa fiche, ou propose de la créer. */
+function Recherche({ items, colleges, fiches, onItem, onFiche, onCreerFiche, onFermer }) {
+  const [q, setQ] = useState("");
+  const t = q.trim();
+  const nomCol = (id) => (colleges.find((c) => c.id === id) || {}).nom || "";
+  const couleurCol = (id) => { const c = colleges.find((x) => x.id === id); return c ? pal(c.nom).fg : T.line; };
+
+  const res = useMemo(() => {
+    if (!t) return null;
+    const num = /^\d{1,3}$/.test(t) ? Number(t) : null;
+    const directs = items.filter((i) => (num !== null ? i.numero === num : correspond(i, t)))
+      .sort((a, b) => (num !== null ? 0 : a.numero - b.numero));
+    const devines = num === null && t.length >= 3 ? devinerRangement(t, items, colleges).items : [];
+    const vus = new Set();
+    const its = [...directs, ...devines].filter((i) => (vus.has(i.id) ? false : (vus.add(i.id), true))).slice(0, 8);
+    const n = sansAccent(t);
+    const fs = fiches.filter((f) => sansAccent(f.titre + " " + (f.demande || "")).includes(n)).slice(0, 5);
+    return { its, fs, num };
+  }, [t, items, fiches]);
+
+  const recents = lireRecents().map((id) => items.find((i) => i.id === id)).filter(Boolean);
+  const etoiles = items.filter((i) => i.etoile).slice(0, 6);
+
+  const LigneItem = ({ i }) => (
+    <button onClick={() => { noterRecent(i.id); onItem(i.id); }}
+      className="w-full text-left flex items-center gap-3 px-4 py-3" style={{ borderTop: `1px solid ${T.line}` }}>
+      <span className="shrink-0 text-center" style={{ width: 38, fontSize: 15, fontWeight: 700, color: T.ink, letterSpacing: "-0.02em" }}>{i.numero}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm truncate" style={{ fontWeight: 550 }}>{i.titre}</span>
+        <span className="flex items-center gap-1.5 text-xs" style={{ color: T.ink2 }}>
+          <span style={{ width: 6, height: 6, borderRadius: 99, background: couleurCol(i.collegeId) }} />{nomCol(i.collegeId)}
+          {i.etoile && <span style={{ color: "#EAC53F" }}>· ★</span>}
+        </span>
+      </span>
+      <Ic n="chevron" s={16} c={T.ink2} />
+    </button>
+  );
+  const Groupe = ({ titre, children }) => (
+    <div className="mb-4">
+      <p className="text-xs mb-1.5 px-1" style={{ color: T.ink2, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>{titre}</p>
+      <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden", marginTop: -1 }}>{children}</div>
+    </div>
+  );
+
+  return (
+    <div className="voile" style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(8,9,11,0.94)",
+      backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", overflowY: "auto" }}>
+      <div className="mx-auto px-4 feuille" style={{ maxWidth: 680, paddingTop: "calc(14px + env(safe-area-inset-top))", paddingBottom: 40 }}>
+        <div className="flex items-center gap-2 mb-5">
+          <div className="flex-1 min-w-0 flex items-center gap-2.5 px-4"
+            style={{ height: 50, borderRadius: 14, background: T.card, border: `1px solid ${T.accent}88`, boxShadow: `0 0 0 4px ${T.accent}1F` }}>
+            <Ic n="search" s={19} c={T.accent} />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && res && res.its[0]) { noterRecent(res.its[0].id); onItem(res.its[0].id); } }}
+              placeholder="Numéro d'item, nom d'item ou maladie"
+              className="flex-1 min-w-0" style={{ fontSize: 16, background: "transparent", border: "none", outline: "none" }} />
+            {q && <button onClick={() => setQ("")} style={{ color: T.ink2 }}><Ic n="close" s={17} /></button>}
+          </div>
+          <button onClick={onFermer} className="px-2 text-sm" style={{ color: T.ink2, height: 50 }}>Fermer</button>
+        </div>
+
+        {!res ? (
+          <>
+            {recents.length > 0 && <Groupe titre="Récents">{recents.map((i) => <LigneItem key={i.id} i={i} />)}</Groupe>}
+            {etoiles.length > 0 && <Groupe titre="★ Prioritaires">{etoiles.map((i) => <LigneItem key={i.id} i={i} />)}</Groupe>}
+            <div className="px-1 text-sm" style={{ color: T.ink2, lineHeight: 1.7 }}>
+              <p><b style={{ color: T.ink }}>339</b> ou <b style={{ color: T.ink }}>syndromes coronariens</b> → tous les outils de l'item</p>
+              <p><b style={{ color: T.ink }}>endocardite infectieuse</b> → la fiche, ou sa création</p>
+            </div>
+          </>
+        ) : (
+          <>
+            {res.its.length > 0 && (
+              <Groupe titre={res.num !== null ? "Item" : "Items"}>{res.its.map((i) => <LigneItem key={i.id} i={i} />)}</Groupe>
+            )}
+            {res.fs.length > 0 && (
+              <Groupe titre="Mes fiches">
+                {res.fs.map((f) => (
+                  <button key={f.id} onClick={() => onFiche(f.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
+                    style={{ borderTop: `1px solid ${T.line}` }}>
+                    <span className="shrink-0 flex items-center justify-center" style={{ width: 38, color: T.accent }}><Ic n="book" s={18} /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm truncate" style={{ fontWeight: 550 }}>{f.titre}</span>
+                      <span className="block text-xs" style={{ color: T.ink2 }}>Fiche · {dCourte(f.date)}</span>
+                    </span>
+                    <Ic n="chevron" s={16} c={T.ink2} />
+                  </button>
+                ))}
+              </Groupe>
+            )}
+            {res.num === null && t.length >= 3 && (
+              <button onClick={() => onCreerFiche(t)} className="w-full text-left flex items-center gap-3 px-4 py-3.5 mb-4"
+                style={{ borderRadius: 14, background: T.accentPale, border: `1px solid ${T.accent}55` }}>
+                <span className="shrink-0 flex items-center justify-center" style={{ width: 38, color: T.accent }}><Ic n="sparkle" s={19} /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm" style={{ fontWeight: 650, color: T.accent }}>Créer la fiche « {t} »</span>
+                  <span className="block text-xs" style={{ color: T.ink2 }}>Physiopathologie, étiologies, clinique, examens, prise en charge, complications</span>
+                </span>
+              </button>
+            )}
+            {!res.its.length && !res.fs.length && res.num !== null && (
+              <p className="text-sm px-1" style={{ color: T.ink2 }}>Aucun item n°{res.num}.</p>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* Tout ce qui concerne un item, réuni sur une page. */
+function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier, onEntrainer, onFiche, onCreerFiche,
+  onOuvrirComplet, onEtoile, onNotionFait }) {
+  const col = colleges.find((c) => c.id === item.collegeId);
+  const n = nivC(item);
+  const N = NIVEAUX_C[n] || NIVEAUX_C[0];
+  const fs = fiches.filter((f) => f.itemId === item.id);
+  const notions = erreurs.filter((e) => e.genre === "notion" && e.itemId === item.id).sort((a, b) => (a.fait ? 1 : 0) - (b.fait ? 1 : 0));
+  const errs = erreurs.filter((e) => e.genre !== "notion" && e.genre !== "memo" && e.itemId === item.id);
+  const q = dernierQcm(item);
+  const dos = item.dossiersIA || [];
+  const ech = echeance(item);
+
+  const Tuile = ({ ic, titre, sous, onClick, fort, off }) => (
+    <button onClick={off ? undefined : onClick} className="text-left p-4 flex flex-col justify-between"
+      style={{ minHeight: 112, borderRadius: 16, cursor: off ? "default" : "pointer", opacity: off ? 0.5 : 1,
+        background: fort ? `linear-gradient(160deg, ${T.accent}, #3F7FD6)` : T.card,
+        border: `1px solid ${fort ? "transparent" : T.line}` }}>
+      <span className="flex items-center justify-center" style={{ width: 36, height: 36, borderRadius: 11,
+        background: fort ? "rgba(255,255,255,0.18)" : T.paper, color: fort ? "#fff" : T.accent }}>
+        <Ic n={ic} s={19} />
+      </span>
+      <span>
+        <span className="block" style={{ fontSize: 15, fontWeight: 650, color: fort ? "#fff" : T.ink, marginTop: 10 }}>{titre}</span>
+        <span className="block text-xs mt-0.5" style={{ color: fort ? "rgba(255,255,255,0.8)" : T.ink2, lineHeight: 1.4 }}>{sous}</span>
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="voile" style={{ position: "fixed", inset: 0, zIndex: 62, background: T.paper, overflowY: "auto" }}>
+      <div className="mx-auto px-4 feuille" style={{ maxWidth: 760, paddingTop: "calc(10px + env(safe-area-inset-top))", paddingBottom: 48 }}>
+        <div className="flex items-center gap-2 mb-4" style={{ height: 48 }}>
+          <button onClick={onFermer} aria-label="Fermer" className="flex items-center justify-center"
+            style={{ width: 40, height: 40, borderRadius: 12, color: T.ink }}><Ic n="back" s={22} /></button>
+          <span className="flex-1" />
+          <button onClick={() => onEtoile(item.id)} className="flex items-center gap-1.5 px-3 py-2 text-xs"
+            style={{ borderRadius: 10, fontWeight: 700, border: `1px solid ${item.etoile ? "#EAC53F" : T.line}`,
+              color: item.etoile ? "#EAC53F" : T.ink2, background: item.etoile ? "#2A2408" : "transparent" }}>
+            {item.etoile ? "★ Prioritaire" : "☆ Prioritaire"}
+          </button>
+        </div>
+
+        {/* en-tête */}
+        <div className="flex items-start gap-4 mb-5">
+          <span className="shrink-0 flex items-center justify-center"
+            style={{ width: 64, height: 64, borderRadius: 18, background: N.bg, border: `2px solid ${item.etoile ? "#EAC53F" : N.bord}`,
+              fontSize: 24, fontWeight: 800, color: "#fff", letterSpacing: "-0.03em" }}>{item.numero}</span>
+          <div className="flex-1 min-w-0">
+            <h2 style={{ fontFamily: serif, fontSize: 23, lineHeight: 1.2 }}>{item.titre}</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs" style={{ color: T.ink2 }}>
+              {col && <span className="flex items-center gap-1.5"><span style={{ width: 7, height: 7, borderRadius: 99, background: pal(col.nom).fg }} />{col.nom}</span>}
+              <span>{n ? `Cours : ${N.nom.toLowerCase()}` : "Pas encore vu"}</span>
+              {q && <span>Dernier QCM : {typeof q.p === "number" ? `${q.p} %` : RES_QCM[q.r].nom.toLowerCase()}</span>}
+              {dos.length > 0 && <span>Dossier : {String(dos[dos.length - 1].note).replace(".", ",")}/20</span>}
+              {ech && <span>Révision prévue le {dCourte(ech)}</span>}
+            </div>
+          </div>
+        </div>
+
+        {/* outils */}
+        <div className="grid gap-2.5 mb-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
+          <Tuile fort ic="sparkle" titre="Dossier progressif" sous="7 questions, note EDN" onClick={() => onDossier(item)} />
+          <Tuile ic="target" titre="S'entraîner" sous={nbExos ? `${nbExos} QCM et flashcards` : "Aucun QCM écrit sur l'item"} off={!nbExos} onClick={() => onEntrainer(item.id)} />
+          <Tuile ic="book" titre={fs.length ? "Nouvelle fiche" : "Créer la fiche"} sous="Générée par l'IA, en PDF" onClick={() => onCreerFiche(item)} />
+          <Tuile ic="grid" titre="Cours et suivi" sous="Compréhension, QCM, notes" onClick={() => onOuvrirComplet(item.id)} />
+        </div>
+
+        {fs.length > 0 && (
+          <div className="mb-5">
+            <p className="text-xs mb-1.5 px-1" style={{ color: T.ink2, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>Fiches</p>
+            <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+              {fs.map((f, k) => (
+                <button key={f.id} onClick={() => onFiche(f.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
+                  style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                  <Ic n="book" s={17} c={T.accent} />
+                  <span className="flex-1 min-w-0 text-sm truncate" style={{ fontWeight: 550 }}>{f.titre}</span>
+                  <span className="text-xs" style={{ color: T.ink2 }}>{dCourte(f.date)}</span>
+                  <Ic n="chevron" s={15} c={T.ink2} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {notions.length > 0 && (
+          <div className="mb-5">
+            <p className="text-xs mb-1.5 px-1" style={{ color: "#A99BF5", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+              Notions à travailler · {notions.filter((e) => !e.fait).length}
+            </p>
+            <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+              {notions.map((e, k) => (
+                <div key={e.id} className="flex items-center gap-3 px-4 py-2.5" style={{ borderTop: k ? `1px solid ${T.line}` : "none", opacity: e.fait ? 0.55 : 1 }}>
+                  <span className="flex-1 min-w-0 text-sm" style={{ textDecoration: e.fait ? "line-through" : "none" }}>{e.texte}</span>
+                  <button onClick={() => onNotionFait(e.id)} className="shrink-0 text-xs px-2.5 py-1"
+                    style={{ borderRadius: 8, fontWeight: 700, color: e.fait ? "#35B48C" : "#A99BF5", border: `1px solid ${e.fait ? "#35B48C" : "#A99BF5"}55` }}>
+                    {e.fait ? "✓ Maîtrisée" : "Maîtrisée ?"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {errs.length > 0 && (
+          <div className="mb-5">
+            <p className="text-xs mb-1.5 px-1" style={{ color: "#FF8A80", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase" }}>Erreurs notées · {errs.length}</p>
+            <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+              {errs.slice(0, 6).map((e, k) => (
+                <p key={e.id} className="text-sm px-4 py-2.5" style={{ borderTop: k ? `1px solid ${T.line}` : "none", lineHeight: 1.5 }}>{e.texte}</p>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ================== accueil : la journée en un coup d'œil ================== */
+
+function JourneeCompacte({ taches, items, onMaj, onAgrandir, onOuvrirItem }) {
+  const jour = auj();
+  const l = taches.filter((t) => t.date === jour).map(normaliser).sort((a, b) => a.debut - b.debut);
+  const faits = l.filter((t) => t.fait).length;
+  const pct = l.length ? Math.round((faits / l.length) * 100) : 0;
+  const maintenant = new Date().getHours() + new Date().getMinutes() / 60;
+  const hh = (h) => `${Math.floor(h)}h${h % 1 ? "30" : ""}`;
+  const itemDe = (t) => (t.type === "item" ? items.find((x) => x.id === t.itemId) : null);
+  const basculer = (id) => onMaj(taches.map((t) => (t.id === id ? { ...t, fait: !t.fait } : t)));
+  const R = 22, C = 2 * Math.PI * R;
+  const d = new Date();
+  return (
+    <div className="ombre" style={{ background: T.card, borderRadius: 16, padding: 16 }}>
+      <div className="flex items-center gap-3 mb-3">
+        <svg width="56" height="56" viewBox="0 0 56 56" className="shrink-0">
+          <circle cx="28" cy="28" r={R} fill="none" stroke={T.line} strokeWidth="5" />
+          <circle cx="28" cy="28" r={R} fill="none" stroke={pct === 100 ? T.haut : T.accent} strokeWidth="5" strokeLinecap="round"
+            strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} transform="rotate(-90 28 28)" style={{ transition: "stroke-dashoffset 400ms ease" }} />
+          <text x="28" y="32" textAnchor="middle" fontSize="13" fontWeight="700" fill={T.ink}>{pct}%</text>
+        </svg>
+        <div className="flex-1 min-w-0">
+          <p style={{ fontSize: 18, fontWeight: 650, letterSpacing: "-0.01em" }}>Aujourd'hui</p>
+          <p className="text-xs" style={{ color: T.ink2 }}>
+            {JOURS[(d.getDay() + 6) % 7]} {d.getDate()} {MOIS[d.getMonth()]}
+            {l.length ? ` · ${faits} sur ${l.length} fait${faits > 1 ? "s" : ""}` : ""}
+          </p>
+        </div>
+        <button onClick={onAgrandir} className="flex items-center gap-1.5 px-3 py-2 text-xs shrink-0"
+          style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 600 }}>
+          Planning
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+        </button>
+      </div>
+
+      {l.length === 0 ? (
+        <div className="text-center py-5">
+          <p className="text-sm mb-3" style={{ color: T.ink2 }}>Rien de prévu aujourd'hui.</p>
+          <button onClick={onAgrandir} className="px-5 py-2.5 text-sm" style={{ borderRadius: 12, background: T.accent, color: "#fff", fontWeight: 650 }}>
+            Préparer ma journée
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          {l.map((t) => {
+            const fin = t.debut + (t.duree || 1);
+            const enCours = maintenant >= t.debut && maintenant < fin && !t.fait;
+            const i = itemDe(t);
+            const b = BLOCS[(t.teinte ?? 0) % BLOCS.length];
+            return (
+              <div key={t.id} className="flex items-center gap-3"
+                style={{ borderRadius: 12, padding: "10px 12px", background: enCours ? T.accentPale : T.paper,
+                  border: `1px solid ${enCours ? T.accent : "transparent"}`, borderLeft: `4px solid ${t.fait ? T.line : b.bar}`,
+                  opacity: t.fait ? 0.55 : 1, transition: "background 160ms ease" }}>
+                <span className="shrink-0 text-xs" style={{ width: 58, lineHeight: 1.3, color: enCours ? T.accent : T.ink2, fontWeight: enCours ? 700 : 500 }}>
+                  {hh(t.debut)}<span style={{ opacity: 0.7 }}> – {hh(fin)}</span>
+                </span>
+                <button onClick={() => (i && onOuvrirItem ? onOuvrirItem(i.id) : onAgrandir())} className="flex-1 min-w-0 text-left">
+                  <span className="block text-sm truncate" style={{ fontWeight: enCours ? 650 : 550, textDecoration: t.fait ? "line-through" : "none" }}>
+                    {i ? <><span style={{ color: T.ink2 }}>{i.numero}.</span> {i.titre}</> : (t.texte || "Bloc")}
+                  </span>
+                  {enCours && <span className="block text-xs" style={{ color: T.accent, fontWeight: 600 }}>En cours</span>}
+                </button>
+                <button onClick={() => basculer(t.id)} aria-label={t.fait ? "Marquer non fait" : "Marquer fait"}
+                  className="shrink-0 flex items-center justify-center"
+                  style={{ width: 28, height: 28, borderRadius: 99, border: `2px solid ${t.fait ? T.haut : T.line}`,
+                    background: t.fait ? T.haut : "transparent", color: "#fff", fontSize: 14, fontWeight: 800 }}>
+                  {t.fait ? "✓" : ""}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ================== planning : des pistes plutôt que des retards ================== */
+
+function ColonnePistes({ items, colleges, taches, jour, idsFiltre, erreurs = [], onPoser, onOuvrirItem }) {
+  const [onglet, setOnglet] = useState("prio");
+  const planifie = (id) => taches.some((t) => t.itemId === id && t.date === jour);
+  const ok = (i) => !idsFiltre || idsFiltre.has(i.collegeId);
+  const nomCol = (id) => (colleges.find((c) => c.id === id) || {}).nom || "";
+  const listes = {
+    prio: items.filter((i) => i.etoile && ok(i) && !planifie(i.id)),
+    notions: (() => {
+      const vus = new Set();
+      return erreurs.filter((e) => e.genre === "notion" && !e.fait && e.itemId)
+        .map((e) => ({ e, i: items.find((x) => x.id === e.itemId) }))
+        .filter(({ i }) => i && ok(i) && !planifie(i.id) && (vus.has(i.id) ? false : (vus.add(i.id), true)));
+    })(),
+    nouveaux: items.filter((i) => ok(i) && !(i.comp || 0) && !planifie(i.id)).sort((a, b) => a.numero - b.numero),
+  };
+  const ONGLETS_P = [["prio", "★ Prioritaires"], ["notions", "Notions"], ["nouveaux", "À découvrir"]];
+  const vide = { prio: "Aucun item étoilé. Appuie sur ☆ dans la grille pour en marquer.",
+    notions: "Aucune notion à travailler pour l'instant.", nouveaux: "Tous les items du périmètre ont été vus." };
+  const l = listes[onglet];
+  return (
+    <div className="lg:w-72 shrink-0 mt-4 lg:mt-0" style={{ background: T.card, borderRadius: 16, border: `1px solid ${T.line}`, padding: 12, alignSelf: "flex-start" }}>
+      <p className="text-sm mb-0.5 px-1" style={{ fontWeight: 650 }}>Pistes pour ta journée</p>
+      <p className="text-xs mb-2.5 px-1" style={{ color: T.ink2 }}>Appuie sur + pour poser un item dans le planning.</p>
+      <div className="flex gap-1 mb-2 p-1" style={{ background: T.paper, borderRadius: 10 }}>
+        {ONGLETS_P.map(([v, lb]) => (
+          <button key={v} onClick={() => setOnglet(v)} className="flex-1 py-1.5 text-xs"
+            style={{ borderRadius: 8, fontWeight: onglet === v ? 650 : 500, background: onglet === v ? T.card : "transparent",
+              color: onglet === v ? T.ink : T.ink2 }}>{lb}</button>
+        ))}
+      </div>
+      {l.length === 0 ? (
+        <p className="text-xs px-1 py-3" style={{ color: T.ink2, lineHeight: 1.5 }}>{vide[onglet]}</p>
+      ) : (
+        <div style={{ maxHeight: 420, overflowY: "auto" }}>
+          {l.slice(0, 30).map((x) => {
+            const i = x.i || x;
+            return (
+              <div key={(x.e ? x.e.id : "") + i.id} className="flex items-center gap-2 py-2 px-1" style={{ borderTop: `1px solid ${T.line}` }}>
+                <button onClick={() => onOuvrirItem(i.id)} className="flex-1 min-w-0 text-left">
+                  <span className="block text-xs truncate" style={{ fontWeight: 600 }}><span style={{ color: T.ink2 }}>{i.numero}.</span> {i.titre}</span>
+                  <span className="block text-xs truncate" style={{ color: x.e ? "#A99BF5" : T.ink2 }}>{x.e ? x.e.texte : nomCol(i.collegeId)}</span>
+                </button>
+                <button onClick={() => onPoser(i)} aria-label="Poser dans le planning" className="shrink-0 flex items-center justify-center"
+                  style={{ width: 28, height: 28, borderRadius: 8, background: T.accentPale, color: T.accent, fontSize: 18, fontWeight: 600 }}>+</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ================== exercices : une entrée claire ================== */
+
+function EntreeExercices({ nbExos, rattrapage, revision, onDossier, onRevision, onRattrapage, onLibre, onDossiers }) {
+  const Carte = ({ ic, titre, sous, onClick, fort, coul = T.accent, badge }) => (
+    <button onClick={onClick} className="w-full text-left flex items-center gap-4 p-4"
+      style={{ borderRadius: 16, background: fort ? `linear-gradient(160deg, ${T.accent}, #3F7FD6)` : T.card,
+        border: `1px solid ${fort ? "transparent" : T.line}` }}>
+      <span className="shrink-0 flex items-center justify-center" style={{ width: 46, height: 46, borderRadius: 14,
+        background: fort ? "rgba(255,255,255,0.18)" : T.paper, color: fort ? "#fff" : coul }}><Ic n={ic} s={22} /></span>
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2">
+          <span style={{ fontSize: 16, fontWeight: 650, color: fort ? "#fff" : T.ink }}>{titre}</span>
+          {badge && <span className="text-xs px-2 py-0.5" style={{ borderRadius: 7, fontWeight: 700, background: fort ? "rgba(255,255,255,0.2)" : coul + "22", color: fort ? "#fff" : coul }}>{badge}</span>}
+        </span>
+        <span className="block text-xs mt-0.5" style={{ color: fort ? "rgba(255,255,255,0.82)" : T.ink2, lineHeight: 1.45 }}>{sous}</span>
+      </span>
+      <Ic n="chevron" s={18} c={fort ? "#fff" : T.ink2} />
+    </button>
+  );
+  const du = revision ? revision.du.length : 0;
+  return (
+    <div className="mb-6">
+      <p className="text-sm mb-3" style={{ color: T.ink2 }}>Choisis comment t'entraîner aujourd'hui.</p>
+      <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))" }}>
+        <Carte fort ic="sparkle" titre="Dossier progressif" sous="Un cas clinique créé par l'IA sur l'item de ton choix, corrigé façon EDN" onClick={onDossier} />
+        <Carte ic="refresh" titre="Révision du jour" coul="#35B48C" badge={du ? `${du} à revoir` : null}
+          sous={du ? "Les QCM et flashcards qui arrivent à échéance" : "Rien d'échu : des exercices jamais vus"} onClick={onRevision} />
+        <Carte ic="target" titre="Séance libre" sous={`Tu choisis : points faibles, un collège, QROC, flashcards · ${nbExos} exercices écrits`} onClick={onLibre} />
+        <Carte ic="alert" titre="Le Rattrapage" coul="#B48CC9" badge={rattrapage && rattrapage.dispo ? (rattrapage.fait ? "refaire" : "aujourd'hui") : null}
+          sous="30 questions transversales sur ce qui résiste le plus" onClick={onRattrapage} />
+        <Carte ic="folder" titre="Mes dossiers enregistrés" sous="Les cas cliniques que tu as saisis" onClick={onDossiers} />
+      </div>
+    </div>
+  );
+}
+
 /* ================== IA : fiches et dossiers progressifs ================== */
 
 /* L'application ne connaît jamais la clé : elle appelle /api/claude, le petit
@@ -9450,7 +9864,131 @@ function erreursEnTexte(liste, items, titre) {
 const CLE_CODE_IA = "edngo-code-ia";
 const lireCodeIA = () => { try { return localStorage.getItem(CLE_CODE_IA) || ""; } catch (e) { return ""; } };
 
-async function appelIA(mode, donnees) {
+/* Consignes envoyées à l'IA. Elles vivent dans l'application : pour changer le
+   format d'une fiche ou d'un dossier, seul index.html change. */
+const REGLES_IA = `Tu écris pour un étudiant en médecine français de 4e année qui prépare l'EDN.
+Contenu conforme aux référentiels des collèges et aux recommandations françaises (HAS) et européennes en vigueur.
+Phrases courtes, vocabulaire médical exact, aucune formule de politesse.
+Si un chiffre, un seuil ou une posologie est incertain, signale-le avec « (à vérifier) ».
+Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, sans bloc de code.`;
+
+const CONSIGNES = {
+  fiche: {
+    max: 7000,
+    system: `${REGLES_IA}
+Tu rédiges une fiche de révision sur une pathologie, assez détaillée pour l'EDN mais sans surcharge.
+Format JSON exact :
+{
+  "titre": "nom de la pathologie",
+  "item": numéro de l'item EDN le plus proche (nombre) ou null,
+  "college": "collège principal",
+  "a_retenir": ["3 phrases clés maximum"],
+  "sections": {
+    "physiopathologie": [ { "t": "point", "pourquoi": "mécanisme en une phrase, ou chaîne vide" } ],
+    "etiologies": [ ... étiologies ET facteurs de risque ... ],
+    "clinique": [ ... signes cliniques ... ],
+    "examens": [ ... examens complémentaires : quoi demander et le résultat attendu ... ],
+    "prise_en_charge": [ ... urgence, traitement, surveillance ... ],
+    "complications": [ ... ]
+  },
+  "schemas": [
+    { "type": "cascade", "section": "physiopathologie", "titre": "titre court", "etapes": ["4 à 6 étapes de 2 à 6 mots, dans l'ordre causal"] },
+    { "type": "arbre", "section": "prise_en_charge", "titre": "titre court", "question": "critère de décision (ex. « ECG : sus-décalage ST ? »)",
+      "branches": [ { "si": "réponse courte", "alors": ["2 à 4 actions courtes"] } ] },
+    { "type": "tableau", "section": "examens", "titre": "titre court", "colonnes": ["2 à 4 en-têtes"], "lignes": [["cellules courtes, une par colonne"]] }
+  ],
+  "images": [
+    { "section": "clinique", "recherche": "termes de recherche EN ANGLAIS pour Wikimedia Commons (ex. « inferior STEMI ECG »)", "legende": "ce que l'image montre, en français, une phrase" }
+  ]
+}
+3 à 6 points par section, chaque "t" en 20 mots maximum. Mets les mots essentiels entre **doubles astérisques**.
+"pourquoi" : une phrase de 15 mots maximum qui explique le mécanisme quand elle aide à comprendre, sinon "".
+"schemas" : 3 à 6 schémas, l'étudiant retient surtout par l'image. Toujours une cascade de physiopathologie.
+Ajoute dès que c'est pertinent : un arbre de décision (diagnostic ou prise en charge, 2 à 4 branches), un ou deux tableaux
+(classification, critères diagnostiques, diagnostics différentiels, examens et résultats attendus, traitements et posologies, comparaison de formes cliniques ;
+3 à 7 lignes), une cascade pour les complications. Pas de schéma inventé si rien de classique n'existe.
+"images" : 3 à 6 images réelles qui aident à comprendre ou à reconnaître : anatomie, schéma de mécanisme, signe clinique visible,
+imagerie typique (radio, scanner, IRM, échographie), ECG, histologie, lésion dermatologique. "recherche" en anglais, précis, 2 à 5 mots,
+comme on le taperait dans Wikimedia Commons. "section" : la partie de la fiche où l'image est la plus utile.`,
+    message: (d) => `Pathologie : ${d.pathologie}${d.item ? `\nItem lié dans l'application : ${d.item}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
+  },
+  dossier: {
+    max: 6000,
+    system: `${REGLES_IA}
+Tu crées un dossier clinique progressif type EDN : un seul patient, une histoire qui avance question après question.
+7 questions au maximum (6 ou 7). Chaque question peut révéler de nouvelles informations (examen, biologie, imagerie, évolution).
+Varie les types :
+ - "qrm" : QCM à réponses multiples, 5 propositions, au moins 2 justes ;
+ - "qru" : QCM à réponse unique, 5 propositions, une seule juste ;
+ - "qroc" : réponse courte (1 à 4 mots) ;
+ - "libre" : réponse rédigée courte (2 à 4 éléments attendus) ;
+ - "image" : un examen d'imagerie ou un ECG DÉCRIT précisément en texte dans "image", suivi de 5 propositions comme un qrm.
+Au moins 3 qrm/qru, au moins 1 qroc, au moins 1 "image".
+Format JSON exact :
+{
+  "titre": "titre court du dossier",
+  "contexte": "présentation initiale du patient et du motif de consultation, 3 à 5 phrases",
+  "questions": [
+    {
+      "type": "qrm" | "qru" | "qroc" | "libre" | "image",
+      "infos": "nouvelles informations révélées avant cette question, ou chaîne vide",
+      "image": "description de l'examen pour le type image, sinon chaîne vide",
+      "question": "énoncé",
+      "propositions": [ { "t": "proposition", "juste": true } ],
+      "reponses": ["réponses acceptées pour qroc, ou éléments attendus pour libre"],
+      "explication": "correction en 2 à 4 phrases"
+    }
+  ],
+  "points_cles": ["3 à 5 points à retenir du dossier"]
+}
+"propositions" est une liste vide pour qroc et libre ; "reponses" est une liste vide pour qrm, qru et image.`,
+    message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.faiblesses ? `\nPoints faibles de l'étudiant sur cet item, à travailler en priorité : ${d.faiblesses}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
+  },
+  correction: {
+    max: 3000,
+    system: `${REGLES_IA}
+Tu corriges un dossier progressif. Les QCM sont déjà notés par l'application ; tu notes les réponses ouvertes (qroc et libre)
+et tu identifies ce que l'étudiant n'a pas compris dans l'ensemble du dossier.
+Barème des réponses ouvertes : 1 (juste et complète), 0.5 (partielle), 0 (fausse ou absente). Accepte les synonymes et abréviations usuelles.
+Format JSON exact :
+{
+  "ouvertes": [ { "n": numéro de la question (commence à 1), "points": 1 | 0.5 | 0, "commentaire": "une à deux phrases" } ],
+  "a_retravailler": ["2 à 5 notions précises à retravailler, formulées comme des titres courts (ex. « Critères de gravité de l'otite »)"],
+  "bilan": "deux phrases sur la performance globale"
+}`,
+    message: (d) => `Item : ${d.item}\nDossier et réponses de l'étudiant :\n${JSON.stringify(d.dossier)}`,
+  },
+};
+
+/* Images libres de droits trouvées sur Wikimedia Commons pour une recherche. */
+async function imageCommons(recherche) {
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const minuteur = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+  try {
+    const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8"
+      + "&gsrsearch=" + encodeURIComponent(recherche + " filetype:bitmap|drawing")
+      + "&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=900";
+    const r = await fetch(u, ctrl ? { signal: ctrl.signal } : undefined);
+    const d = await r.json();
+    const pages = Object.values((d.query || {}).pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    const net = (h) => String(h || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+    for (const p of pages) {
+      const ii = (p.imageinfo || [])[0];
+      if (!ii || !/^image\/(jpeg|png|svg\+xml|gif|webp)$/.test(ii.mime || "")) continue;
+      const m = ii.extmetadata || {};
+      return { url: ii.thumburl || ii.url, page: ii.descriptionurl, licence: net((m.LicenseShortName || {}).value), auteur: net((m.Artist || {}).value) };
+    }
+  } catch (e) {} finally { if (minuteur) clearTimeout(minuteur); }
+  return null;
+}
+async function ajouterImages(c) {
+  const demandes = (c.images || []).filter((x) => x && x.recherche).slice(0, 6);
+  const trouvees = await Promise.all(demandes.map(async (x) => { const im = await imageCommons(x.recherche); return im ? { ...x, ...im } : null; }));
+  const vues = new Set();
+  return { ...c, images: trouvees.filter((x) => x && !vues.has(x.url) && vues.add(x.url)) };
+}
+
+async function appelServeur(mode, donnees) {
   let r;
   try {
     r = await fetch("/api/claude", {
@@ -9470,6 +10008,19 @@ async function appelIA(mode, donnees) {
     throw err;
   }
   return d.resultat;
+}
+
+/* Envoie les consignes de l'app ; si le serveur est encore l'ancienne version
+   (qui ne connaît pas le mode « consignes »), utilise ses propres consignes. */
+async function appelIA(mode, donnees) {
+  const C = CONSIGNES[mode];
+  if (!C) return appelServeur(mode, donnees);
+  try {
+    return await appelServeur("consignes", { system: C.system, message: C.message(donnees || {}), max: C.max });
+  } catch (e) {
+    if (e.code === 400 && /inconnue/i.test(e.message)) return appelServeur(mode, donnees);
+    throw e;
+  }
 }
 
 /* Le code de l'app, saisi une fois sur l'appareil. */
@@ -9522,73 +10073,229 @@ function Chargement({ texte, sous }) {
 }
 
 /* ---------- fiches de pathologie ---------- */
+/* couleur à l'écran, couleur à l'impression (plus foncée, lisible sur blanc) */
 const SECTIONS_FICHE = [
-  ["physiopathologie", "Physiopathologie", "#A99BF5"],
-  ["etiologies", "Étiologies et facteurs de risque", "#E08A2E"],
-  ["clinique", "Signes cliniques", "#E4685D"],
-  ["examens", "Examens complémentaires", "#5B9CF0"],
-  ["prise_en_charge", "Prise en charge et traitement", "#35B48C"],
-  ["complications", "Complications", "#EAC53F"],
+  ["physiopathologie", "Physiopathologie", "#A99BF5", "#5B47C7"],
+  ["etiologies", "Étiologies et facteurs de risque", "#E08A2E", "#B9600C"],
+  ["clinique", "Signes cliniques", "#E4685D", "#C0392B"],
+  ["examens", "Examens complémentaires", "#5B9CF0", "#1F63C6"],
+  ["prise_en_charge", "Prise en charge et traitement", "#35B48C", "#18805E"],
+  ["complications", "Complications", "#EAC53F", "#A07A00"],
 ];
+
+const STYLE_FICHE = `
+  .fi { background: #171A1F; border: 1px solid #272B32; border-radius: 16px; padding: 22px 20px 18px; color: #C9CDD3; }
+  .fi-titre { font-family: "Inter", sans-serif; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; color: #ECEEF1; line-height: 1.15; }
+  .fi-meta { color: #9097A1; }
+  .fi-retenir { background: #18263A; border: 1px solid #5B9CF055; border-radius: 12px; padding: 12px 14px; }
+  .fi-retenir-t { color: #5B9CF0; }
+  .fi-sec { border-top: 1px solid #272B32; padding-top: 14px; margin-top: 14px; }
+  .fi-sec h3 { break-after: avoid; }
+  .fi-sec > div { break-inside: avoid; }
+  .fi-sec-t { color: var(--c); }
+  .fi-puce { background: var(--c); }
+  .fi-txt { color: #C9CDD3; }
+  .fi-txt b { color: #ECEEF1; }
+  .fi-pq { color: #9097A1; }
+  .fi-sch { background: #0E1013; border: 1px solid #272B32; border-radius: 12px; padding: 12px; margin-top: 10px; break-inside: avoid; }
+  .fi-boite { background: color-mix(in srgb, var(--c) 16%, #0E1013); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); color: #ECEEF1; }
+  .fi-fleche { color: var(--c); }
+  .fi-note { color: #9097A1; }
+  .fi-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; line-height: 1.45; }
+  .fi-table th { text-align: left; padding: 7px 9px; font-weight: 700; color: #ECEEF1;
+    background: color-mix(in srgb, var(--c) 22%, #0E1013); border-bottom: 2px solid var(--c); }
+  .fi-table td { padding: 7px 9px; color: #C9CDD3; border-bottom: 1px solid #272B32; vertical-align: top; }
+  .fi-table tr:nth-child(even) td { background: rgba(255,255,255,0.025); }
+  .fi-table td:first-child { color: #ECEEF1; font-weight: 600; }
+  .fi-imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+  .fi-img { margin: 0; background: #0E1013; border: 1px solid #272B32; border-radius: 12px; overflow: hidden; break-inside: avoid; }
+  .fi-img-cadre { display: flex; align-items: center; justify-content: center; background: #fff; height: 190px; }
+  .fi-img img { max-width: 100%; max-height: 190px; object-fit: contain; display: block; }
+  .fi-img figcaption { padding: 8px 10px; }
+  .fi-img-leg { display: block; font-size: 12.5px; color: #ECEEF1; line-height: 1.4; }
+  .fi-img-src { display: block; font-size: 10.5px; color: #9097A1; margin-top: 3px; }
+  @media print {
+    @page { margin: 12mm; }
+    :root { color-scheme: light !important; }
+    html, body, #root { background: #fff !important; }
+    .fi b { color: #000 !important; }
+    body * { visibility: hidden !important; }
+    .fi, .fi * { visibility: visible !important; }
+    .fi { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; border: none !important;
+      padding: 0 !important; color: #1F2328 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .fi-titre { color: #111 !important; }
+    .fi-meta, .fi-pq, .fi-note { color: #57606A !important; }
+    .fi-retenir { background: #EEF4FE !important; border-color: #9DBDF2 !important; }
+    .fi-retenir-t { color: #1F63C6 !important; }
+    .fi-retenir p { color: #111 !important; }
+    .fi-sec { border-top-color: #D8DEE4 !important; }
+    .fi-sec-t { color: var(--cp) !important; }
+    .fi-puce { background: var(--cp) !important; }
+    .fi-txt { color: #24292F !important; }
+    .fi-txt b { color: #000 !important; }
+    .fi-sch { background: #F6F8FA !important; border-color: #D8DEE4 !important; }
+    .fi-boite { background: color-mix(in srgb, var(--cp) 12%, #fff) !important; border-color: var(--cp) !important; color: #111 !important; }
+    .fi-fleche { color: var(--cp) !important; }
+    .fi-actions { display: none !important; }
+    .fi-table th { color: #111 !important; background: color-mix(in srgb, var(--cp) 14%, #fff) !important; border-bottom-color: var(--cp) !important; }
+    .fi-table td { color: #24292F !important; border-bottom-color: #D8DEE4 !important; background: #fff !important; }
+    .fi-table td:first-child { color: #000 !important; }
+    .fi-img { background: #fff !important; border-color: #D8DEE4 !important; }
+    .fi-img-leg { color: #111 !important; }
+    .fi-img-src { color: #57606A !important; }
+  }
+`;
+
+/* Image réelle, avec sa source. */
+function ImageFiche({ im }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    <figure className="fi-img">
+      <a href={im.page} target="_blank" rel="noopener noreferrer" className="fi-img-cadre">
+        <img src={im.url} alt={im.legende || ""} loading="lazy" onError={() => setOk(false)} />
+      </a>
+      <figcaption>
+        <span className="fi-img-leg">{im.legende}</span>
+        <span className="fi-img-src">Wikimedia Commons{im.licence ? ` · ${im.licence}` : ""}{im.auteur ? ` · ${im.auteur}` : ""}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/* Schémas : cascade (étapes reliées par des flèches), arbre de décision ou tableau. */
+function SchemaFiche({ s }) {
+  if (s.type === "tableau" && (s.colonnes || []).length && (s.lignes || []).length) {
+    return (
+      <div className="fi-sch">
+        {s.titre && <p className="text-xs mb-2 fi-sec-t" style={{ fontWeight: 700 }}>{s.titre}</p>}
+        <div style={{ overflowX: "auto" }}>
+          <table className="fi-table">
+            <thead><tr>{s.colonnes.map((c, k) => <th key={k}><Gras t={c} /></th>)}</tr></thead>
+            <tbody>
+              {s.lignes.map((l, k) => (
+                <tr key={k}>{(Array.isArray(l) ? l : [l]).map((c, j) => <td key={j}><Gras t={c} /></td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  if (s.type === "arbre" && (s.branches || []).length) {
+    return (
+      <div className="fi-sch">
+        {s.titre && <p className="text-xs mb-2 fi-sec-t" style={{ fontWeight: 700 }}>{s.titre}</p>}
+        <div className="fi-boite text-sm text-center mx-auto px-3 py-2" style={{ borderRadius: 10, fontWeight: 650, maxWidth: 420 }}>
+          {s.question}
+        </div>
+        <div className="fi-fleche text-center" style={{ lineHeight: 1.2 }}>↓</div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(s.branches.length, 4)}, minmax(0, 1fr))` }}>
+          {s.branches.map((b, k) => (
+            <div key={k} className="fi-boite px-2.5 py-2" style={{ borderRadius: 10 }}>
+              <p className="text-xs mb-1 fi-sec-t" style={{ fontWeight: 800 }}>{b.si}</p>
+              {(b.alors || []).map((a, j) => (
+                <p key={j} className="text-xs" style={{ lineHeight: 1.45 }}>· <Gras t={a} /></p>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const etapes = s.etapes || [];
+  if (!etapes.length) return null;
+  return (
+    <div className="fi-sch">
+      {s.titre && <p className="text-xs mb-2 fi-sec-t" style={{ fontWeight: 700 }}>{s.titre}</p>}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {etapes.map((e, k) => (
+          <React.Fragment key={k}>
+            <span className="fi-boite text-xs px-2.5 py-1.5" style={{ borderRadius: 9, fontWeight: 600, lineHeight: 1.35 }}><Gras t={e} /></span>
+            {k < etapes.length - 1 && <span className="fi-fleche text-sm" style={{ fontWeight: 800 }}>→</span>}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, onOuvrirItem }) {
   const c = fiche.contenu || {};
   const it = items.find((i) => i.id === fiche.itemId);
   const col = colleges.find((x) => x.id === (it ? it.collegeId : fiche.collegeId));
   const [conf, setConf] = useState(false);
+  const schemas = (c.schemas || []).filter((s) => s && (s.etapes || s.branches || s.lignes));
+  const images = (c.images || []).filter((x) => x && x.url);
+  const cles = SECTIONS_FICHE.map(([k]) => k);
+  const pdf = () => {
+    const avant = document.title;
+    document.title = `Fiche - ${c.titre || fiche.titre}`;
+    setTimeout(() => { try { window.print(); } catch (e) {} document.title = avant; }, 60);
+  };
   return (
     <div className="vue">
-      <button onClick={onRetour} className="flex items-center gap-1 text-sm mb-3" style={{ color: T.ink2 }}>
-        <Ic n="back" s={16} /> Mes fiches
-      </button>
-      <h2 style={{ fontFamily: serif, fontSize: 26, lineHeight: 1.15 }}>{c.titre || fiche.titre}</h2>
-      <div className="flex flex-wrap items-center gap-2 mt-2 mb-4 text-xs" style={{ color: T.ink2 }}>
-        {col && <span className="flex items-center gap-1.5"><span style={{ width: 8, height: 8, borderRadius: 99, background: pal(col.nom).fg }} />{col.nom}</span>}
-        {it && <button onClick={() => onOuvrirItem(it.id)} style={{ color: T.accent, fontWeight: 600 }}>Item {it.numero}</button>}
-        <span>· {dCourte(fiche.date)}</span>
+      <style>{STYLE_FICHE}</style>
+      <div className="fi-actions flex items-center gap-2 mb-3">
+        <button onClick={onRetour} className="flex items-center gap-1 text-sm flex-1" style={{ color: T.ink2 }}>
+          <Ic n="back" s={16} /> Mes fiches
+        </button>
+        <button onClick={pdf} className="flex items-center gap-1.5 px-3.5 py-2 text-xs"
+          style={{ borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 700 }}>
+          <Ic n="download" s={15} /> Enregistrer en PDF
+        </button>
       </div>
 
-      {(c.a_retenir || []).length > 0 && (
-        <div className="mb-4 p-4" style={{ background: T.accentPale, borderRadius: 14, border: `1px solid ${T.accent}55` }}>
-          <p className="text-xs mb-2" style={{ color: T.accent, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>À retenir</p>
-          {c.a_retenir.map((x, k) => (
-            <p key={k} className="text-sm mb-1.5" style={{ lineHeight: 1.55, color: T.ink }}><Gras t={x} /></p>
-          ))}
+      <article className="fi">
+        <h2 className="fi-titre">{c.titre || fiche.titre}</h2>
+        <div className="fi-meta flex flex-wrap items-center gap-2 mt-2 mb-4 text-xs">
+          {col && <span className="flex items-center gap-1.5"><span style={{ width: 8, height: 8, borderRadius: 99, background: pal(col.nom).fg }} />{col.nom}</span>}
+          {it && <span className="fi-actions-lien" onClick={() => onOuvrirItem(it.id)} style={{ cursor: "pointer", fontWeight: 600 }}>Item {it.numero}</span>}
+          <span>· {dCourte(fiche.date)}</span>
         </div>
-      )}
 
-      {SECTIONS_FICHE.map(([k, nom, coul]) => {
-        const l = (c.sections || {})[k] || [];
-        if (!l.length) return null;
-        return (
-          <div key={k} className="mb-3" style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
-            <div className="flex items-center gap-2 px-4 py-2.5" style={{ background: coul + "1A", borderBottom: `1px solid ${coul}33` }}>
-              <span style={{ width: 4, height: 16, borderRadius: 99, background: coul }} />
-              <span className="text-sm" style={{ fontWeight: 700, color: coul }}>{nom}</span>
-            </div>
-            <div className="px-4 py-3">
+        {(c.a_retenir || []).length > 0 && (
+          <div className="fi-retenir mb-1">
+            <p className="fi-retenir-t text-xs mb-1.5" style={{ fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>À retenir</p>
+            {c.a_retenir.map((x, k) => (
+              <p key={k} className="text-sm mb-1 last:mb-0" style={{ lineHeight: 1.55, color: T.ink }}><Gras t={x} /></p>
+            ))}
+          </div>
+        )}
+
+        {SECTIONS_FICHE.map(([k, nom, coul, coulP]) => {
+          const l = (c.sections || {})[k] || [];
+          const sch = schemas.filter((s) => s.section === k || (!cles.includes(s.section) && k === "physiopathologie"));
+          const ims = images.filter((x) => x.section === k || (!cles.includes(x.section) && k === "clinique"));
+          if (!l.length && !sch.length && !ims.length) return null;
+          return (
+            <section key={k} className="fi-sec" style={{ "--c": coul, "--cp": coulP }}>
+              <h3 className="fi-sec-t flex items-center gap-2 mb-2" style={{ fontSize: 15, fontWeight: 750 }}>
+                <span className="fi-puce" style={{ width: 4, height: 16, borderRadius: 99 }} />{nom}
+              </h3>
               {l.map((x, j) => (
-                <div key={j} className="flex gap-2.5 mb-2.5 last:mb-0">
-                  <span className="shrink-0" style={{ width: 6, height: 6, borderRadius: 99, background: coul, marginTop: 8 }} />
+                <div key={j} className="flex gap-2.5 mb-2 last:mb-0">
+                  <span className="fi-puce shrink-0" style={{ width: 5, height: 5, borderRadius: 99, marginTop: 8 }} />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm" style={{ lineHeight: 1.55, color: "#C9CDD3" }}><Gras t={x.t || x} /></span>
+                    <span className="fi-txt block text-sm" style={{ lineHeight: 1.55 }}><Gras t={x.t || x} /></span>
                     {x.pourquoi && (
-                      <span className="block text-xs mt-0.5" style={{ color: T.ink2, lineHeight: 1.5, fontStyle: "italic" }}>
-                        → {x.pourquoi}
-                      </span>
+                      <span className="fi-pq block text-xs mt-0.5" style={{ lineHeight: 1.5, fontStyle: "italic" }}>→ {x.pourquoi}</span>
                     )}
                   </span>
                 </div>
               ))}
-            </div>
-          </div>
-        );
-      })}
+              {sch.map((s, j) => <SchemaFiche key={j} s={s} />)}
+              {ims.length > 0 && <div className="fi-imgs">{ims.map((x, j) => <ImageFiche key={j} im={x} />)}</div>}
+            </section>
+          );
+        })}
 
-      <p className="text-xs mt-2 mb-4" style={{ color: T.ink2, lineHeight: 1.5 }}>
-        Fiche générée par IA : vérifie les chiffres et les posologies dans ton référentiel.
-      </p>
-      <div className="flex flex-wrap gap-2">
+        <p className="fi-note text-xs mt-4" style={{ lineHeight: 1.5 }}>
+          Fiche générée par IA : vérifie les chiffres et les posologies dans ton référentiel.
+        </p>
+      </article>
+
+      <div className="fi-actions flex flex-wrap gap-2 mt-4">
         <button onClick={onRegenerer} className="px-4 py-2 text-xs" style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 600 }}>Régénérer</button>
         {!conf ? (
           <button onClick={() => setConf(true)} className="px-4 py-2 text-xs" style={{ borderRadius: 10, color: T.bas, fontWeight: 600 }}>Supprimer</button>
@@ -9600,22 +10307,26 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
   );
 }
 
-function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirItem }) {
+function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirItem, aCreer, onCree }) {
   const [q, setQ] = useState("");
   const [enCours, setEnCours] = useState(null);
   const [erreur, setErreur] = useState(null);
+  const [etape, setEtape] = useState("texte");
   const fiche = fiches.find((f) => f.id === ouverte);
 
-  const generer = async (patho, remplace) => {
+  const generer = async (patho, remplace, itemForce) => {
     const p = patho.trim();
     if (!p) return;
     setEnCours(p); setErreur(null);
     try {
       const sug = devinerRangement(p, items, colleges);
-      const it0 = sug.items[0];
-      const c = await appelIA("fiche", { pathologie: p, item: it0 ? `${it0.numero}. ${it0.titre}` : "" });
+      const it0 = (itemForce && items.find((i) => i.id === itemForce)) || sug.items[0];
+      setEtape("texte");
+      const brut = await appelIA("fiche", { pathologie: p, item: it0 ? `${it0.numero}. ${it0.titre}` : "" });
+      setEtape("images");
+      const c = await ajouterImages(brut);
       const parNum = typeof c.item === "number" ? items.find((i) => i.numero === c.item) : null;
-      const it = parNum || it0 || null;
+      const it = (itemForce && it0) || parNum || it0 || null;
       const f = { id: remplace || uid(), titre: c.titre || p, demande: p, itemId: it ? it.id : null,
         collegeId: it ? it.collegeId : (sug.colleges[0] ? sug.colleges[0].id : null), date: auj(), contenu: c };
       onMaj((l) => [f, ...l.filter((x) => x.id !== f.id)]);
@@ -9626,7 +10337,12 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
     setEnCours(null);
   };
 
-  if (enCours) return <Chargement texte={`Rédaction de la fiche « ${enCours} »`} sous="Environ 20 secondes" />;
+  useEffect(() => {
+    if (aCreer && aCreer.texte) { generer(aCreer.texte, null, aCreer.itemId || null); if (onCree) onCree(); }
+  }, [aCreer && aCreer.n]);
+
+  if (enCours) return <Chargement texte={etape === "images" ? "Recherche des images" : `Rédaction de la fiche « ${enCours} »`}
+    sous={etape === "images" ? "Wikimedia Commons, quelques secondes" : "Environ 30 secondes"} />;
   if (fiche) return (
     <FicheVue fiche={fiche} items={items} colleges={colleges} onRetour={() => onOuvrir(null)} onOuvrirItem={onOuvrirItem}
       onSupprimer={() => { onMaj((l) => l.filter((x) => x.id !== fiche.id)); onOuvrir(null); }}
