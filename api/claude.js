@@ -97,12 +97,47 @@ Format JSON exact :
   },
 };
 
+/* Répare les défauts fréquents : retours à la ligne bruts dans une chaîne,
+   virgules en trop, guillemets typographiques autour des clés. */
+function reparerJSON(t) {
+  let out = "", dansChaine = false, echap = false;
+  for (const ch of t) {
+    if (dansChaine) {
+      if (echap) { out += ch; echap = false; continue; }
+      if (ch === "\\") { out += ch; echap = true; continue; }
+      if (ch === '"') { dansChaine = false; out += ch; continue; }
+      if (ch === "\n") { out += "\\n"; continue; }
+      if (ch === "\r") continue;
+      if (ch === "\t") { out += " "; continue; }
+      out += ch;
+    } else {
+      if (ch === '"') dansChaine = true;
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, "$1");
+}
+
 function extraireJSON(texte) {
   const t = String(texte || "").replace(/```(?:json)?/g, "").trim();
-  try { return JSON.parse(t); } catch (e) {}
   const a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+  const morceau = a >= 0 && b > a ? t.slice(a, b + 1) : t;
+  for (const essai of [t, morceau, reparerJSON(morceau)]) {
+    try { return JSON.parse(essai); } catch (e) {}
+  }
   return null;
+}
+
+async function appelClaude(entetes, M, donnees, rappel) {
+  const messages = [{ role: "user", content: M.user(donnees || {}) }];
+  if (rappel) messages[0].content += "\n\nIMPORTANT : ta réponse précédente n'était pas un JSON valide ou était coupée. Réponds par un JSON strictement valide, plus concis, guillemets droits échappés dans les textes.";
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: entetes,
+    body: JSON.stringify({ model: MODELE, max_tokens: M.max, system: M.system, messages }),
+  });
+  const d = await r.json().catch(() => ({}));
+  return { r, d };
 }
 
 module.exports = async function handler(req, res) {
@@ -136,25 +171,26 @@ module.exports = async function handler(req, res) {
   };
   if (process.env.ANTHROPIC_WORKSPACE_ID) entetes["anthropic-workspace-id"] = process.env.ANTHROPIC_WORKSPACE_ID;
 
+  const debut = Date.now();
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: entetes,
-      body: JSON.stringify({
-        model: MODELE,
-        max_tokens: M.max,
-        system: M.system,
-        messages: [{ role: "user", content: M.user(donnees || {}) }],
-      }),
-    });
-    const d = await r.json().catch(() => ({}));
+    let { r, d } = await appelClaude(entetes, M, donnees, false);
     if (!r.ok) {
       const msg = (d.error && d.error.message) || `Erreur ${r.status} de l'API`;
       return res.status(r.status === 401 ? 502 : r.status).json({ erreur: msg });
     }
-    const texte = (d.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
-    const resultat = extraireJSON(texte);
-    if (!resultat) return res.status(502).json({ erreur: "Réponse illisible, réessaie." });
+    const lire = (x) => extraireJSON((x.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
+    let resultat = lire(d);
+    /* JSON cassé ou coupé : une seconde tentative si le temps le permet (limite Vercel 60 s) */
+    if (!resultat && Date.now() - debut < 25000) {
+      const second = await appelClaude(entetes, M, donnees, true);
+      if (second.r.ok) { d = second.d; resultat = lire(d); }
+    }
+    if (!resultat) {
+      const coupe = d.stop_reason === "max_tokens";
+      return res.status(502).json({ erreur: coupe
+        ? "Réponse trop longue, coupée avant la fin. Réessaie (ou ajoute une précision pour cibler le dossier)."
+        : "Réponse illisible, réessaie." });
+    }
     return res.status(200).json({ resultat, usage: d.usage || null });
   } catch (e) {
     return res.status(502).json({ erreur: "Impossible de joindre l'API : " + (e && e.message ? e.message : e) });
