@@ -10087,7 +10087,7 @@ Choisis l'examen de référence de la pathologie et décris dans "legende" le si
     message: (d) => `Pathologie : ${d.pathologie}${d.item ? `\nItem lié dans l'application : ${d.item}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
   dossier: {
-    max: 6000,
+    max: 8000,
     system: `${REGLES_IA}
 Tu crées un dossier clinique progressif type EDN : un seul patient, une histoire qui avance question après question.
 7 questions au maximum (6 ou 7). Chaque question peut révéler de nouvelles informations (examen, biologie, imagerie, évolution).
@@ -11059,6 +11059,62 @@ function LanceurDossier({ items, colleges, onLancer }) {
     </div>
   );
 }
+
+/* Sigles fréquents → mots qui aident à deviner l'item et le collège. */
+const SIGLES = {
+  hta: "hypertension arterielle", htap: "hypertension pulmonaire", ic: "insuffisance cardiaque", ica: "insuffisance cardiaque aigue",
+  idm: "infarctus myocarde", sca: "syndrome coronarien aigu", st: "syndrome coronarien", fa: "fibrillation atriale", acfa: "fibrillation atriale",
+  ecg: "electrocardiogramme", ett: "echographie cardiaque", ra: "retrecissement aortique", ia: "insuffisance aortique", im: "insuffisance mitrale",
+  ep: "embolie pulmonaire", tvp: "thrombose veineuse", mtev: "thromboembolique veineuse", aomi: "arteriopathie membres inferieurs",
+  avc: "accident vasculaire cerebral", ait: "accident ischemique transitoire", hsa: "hemorragie meningee", sep: "sclerose plaques",
+  bpco: "bronchopneumopathie obstructive", pac: "pneumopathie communautaire", sdra: "detresse respiratoire", saos: "apnees sommeil",
+  efr: "exploration respiratoire", tb: "tuberculose",
+  geu: "grossesse extra uterine", sa: "semaines amenorrhee", ivg: "interruption grossesse", dg: "diabete gestationnel",
+  hpp: "hemorragie post partum", rpm: "rupture membranes", rciu: "retard croissance", mfiu: "mort foetale", pe: "preeclampsie",
+  hellp: "preeclampsie hellp", sopk: "ovaires polykystiques", ist: "infections sexuellement transmissibles", fcs: "fausse couche",
+  dfp: "disproportion", cnggo: "gynecologie",
+  oma: "otite moyenne aigue", osm: "otite sereuse", orl: "oreille nez gorge",
+  mici: "maladie inflammatoire intestin", rgo: "reflux gastro oesophagien", pa: "pancreatite aigue", hdh: "hemorragie digestive haute",
+  hdb: "hemorragie digestive basse", chc: "carcinome hepatocellulaire", vhb: "hepatite", vhc: "hepatite", ccr: "cancer colorectal",
+  irc: "insuffisance renale chronique", ira: "insuffisance renale aigue", mrc: "maladie renale chronique", nta: "necrose tubulaire",
+  pna: "pyelonephrite", hbp: "hypertrophie prostate", iu: "infection urinaire",
+  dt1: "diabete", dt2: "diabete", acr: "arret cardio respiratoire",
+  pr: "polyarthrite rhumatoide", spa: "spondyloarthrite", pti: "purpura thrombopenique", civd: "coagulation intravasculaire",
+  lam: "leucemie aigue", llc: "leucemie lymphoide chronique", lmc: "leucemie myeloide chronique", mm: "myelome",
+  tca: "troubles comportement alimentaire", tag: "anxiete generalisee", toc: "trouble obsessionnel", tdah: "deficit attention",
+  tsa: "trouble spectre autisme", edm: "episode depressif",
+  vih: "infection vih", pl: "ponction lombaire", nfs: "hemogramme", crp: "inflammation", ivu: "infection urinaire",
+  dmla: "degenerescence maculaire", glaucome: "glaucome",
+};
+
+/* Mots-clés par collège (sans accents, minuscules). Un mot de 3 lettres ou moins
+   doit être exact ; au-delà, le début du mot suffit ; un tiret = expression. */
+const MOTS_COLLEGES = {
+  "Santé publique et médecine légale": "epidemiologie depistage prevention vaccination certificat deces medico-legal travail professionnel sante-publique incidence prevalence sensibilite specificite",
+  "Gynécologie-obstétrique": "grossesse enceinte accouchement obstetri gyneco uterus uterin ovaire ovarien endometr col-uterin sein mammaire contraception menopause amenorrhee placenta foetus foetal preeclampsie post-partum allaitement prenatal echographie-obstetricale geu sa ivg hpp rpm sopk fcs terme parturiente",
+  "Pédiatrie": "enfant nourrisson nouveau-ne neonat pediatr bebe vaccinal croissance puberte bronchiolite allaitement mucoviscidose",
+  "Psychiatrie et addictologie": "psychiatr depressi anxie schizophren bipolaire suicid psychose addict alcool tabac cannabis sevrage delire hallucin toc tca tag tdah tsa edm",
+  "Ophtalmologie": "oeil oculaire vision visuel cataracte glaucome retine retinopathie cornee uveite strabisme paupiere dmla",
+  "ORL et chirurgie maxillo-faciale": "otite oreille surdite audition acouphene vertige sinusite nez nasal epistaxis angine pharyn laryn dysphonie amygdal cervical thyroide-nodule parotide salivaire dent dentaire oma osm orl rhinite",
+  "Neurologie": "neuro cerebral avc ait epilepsie crise-convulsive cephalee migraine parkinson alzheimer demence sclerose sep neuropathie meningite coma paralysie deficit hsa myasthenie",
+  "Dermatologie": "peau cutane dermato eczema psoriasis acne melanome naevus urticaire prurit escarre ulcere brulure",
+  "Gériatrie et médecine physique": "geriatr personne-agee age chute dependance reeducation handicap escarre polymedication confusion",
+  "Douleur et soins palliatifs": "douleur antalgique morphine opioide palliatif fin-de-vie sedation",
+  "Maladies infectieuses": "infection infectieu bacteri viral virus antibio fievre sepsis vih tuberculose paludisme hepatite ist meningite endocardite",
+  "Immunologie et médecine interne": "lupus vascularite sarcoidose immuno auto-immun allergie anaphylaxie deficit-immunitaire",
+  "Rhumatologie": "arthrite arthrose rhumato goutte spondyl polyarthrite osteoporose lombalgie sciatique tendin pr spa",
+  "Pneumologie": "pneumo poumon pulmonaire bronch asthme bpco toux dyspnee pleur pneumothorax pneumopathie embolie-pulmonaire tuberculose efr saos ep pac",
+  "Hématologie": "anemie hemato leucemie lymphome myelome thrombopenie hemophilie coagulation transfusion polyglobulie neutropenie purpura nfs",
+  "Cardiologie": "cardio coeur cardiaque hta hypertension infarctus coronar angor insuffisance-cardiaque arythmie fibrillation flutter valvul aortique mitral endocardite pericardite syncope ecg souffle tachycardie bradycardie thrombose phlebite anticoagul aomi idm sca fa ic tvp ep",
+  "Endocrinologie et nutrition": "diabete thyroide hyperthyroidie hypothyroidie surrenal cortisol obesite nutrition denutrition hypoglycemie dyslipidemie cholesterol hypophys calcium",
+  "Néphrologie": "rein renal nephro insuffisance-renale dialyse proteinurie hematurie kaliemie natremie hyponatremie hyperkaliemie glomerul acidose irc ira",
+  "Urologie": "prostate vessie urinaire uro lithiase colique-nephretique testicule incontinence pyelonephrite cystite hbp",
+  "Hépato-gastro-entérologie et chirurgie digestive": "foie hepat digestif gastr colon colique intestin estomac oesophag pancrea cirrhose ictere diarrhee constipation crohn rectocolite appendicite occlusion hernie mici rgo hdh chc ccr",
+  "Cancérologie": "cancer tumeur metasta chimiotherapie radiotherapie oncolog carcinome",
+  "Thérapeutique et pharmacologie": "medicament pharmaco posologie iatrogen interaction prescription",
+  "Réanimation et urgences": "urgence choc reanimation arret-cardiaque acr intoxication detresse polytraumatise brulure noyade",
+  "Orthopédie et traumatologie": "fracture luxation entorse traumatisme ortho os osseux genou hanche epaule cheville poignet rachis",
+};
 
 function devinerRangement(texte, items, colleges) {
   const brut0 = sansAccent(String(texte || "").toLowerCase());
