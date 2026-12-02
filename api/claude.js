@@ -66,6 +66,7 @@ Format JSON exact :
   "questions": [
     {
       "type": "qrm" | "qru" | "qroc" | "libre" | "image",
+      "domaine": "diagnostic" | "examens" | "traitement" | "physiopathologie" | "complications",
       "infos": "nouvelles informations révélées avant cette question, ou chaîne vide",
       "image": "description de l'examen pour le type image, sinon chaîne vide",
       "question": "énoncé",
@@ -76,7 +77,8 @@ Format JSON exact :
   ],
   "points_cles": ["3 à 5 points à retenir du dossier"]
 }
-"propositions" est une liste vide pour qroc et libre ; "reponses" est une liste vide pour qrm, qru et image.`,
+"propositions" est une liste vide pour qroc et libre ; "reponses" est une liste vide pour qrm, qru et image.
+"domaine" : la compétence évaluée par la question (diagnostic, examens, traitement, physiopathologie, complications). Couvre au moins 3 domaines différents.`,
     user: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.faiblesses ? `\nPoints faibles de l'étudiant sur cet item, à travailler en priorité : ${d.faiblesses}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
 

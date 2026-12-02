@@ -489,6 +489,7 @@ const ONGLETS = [
   ["resultats", "Résultats", "◔", "Mes scores",         "#EFC94C", "#211D0C"],
   ["erreurs",   "Carnet d'erreurs", "!", "Mes erreurs et mes mémos", "#FF5A5A", "#2A0F12"],
   ["fichesia",  "Fiches",    "✎", "Une pathologie, une fiche", "#5B9CF0", "#18263A"],
+  ["sessions",  "Sessions",  "◔", "Mes dossiers faits", "#B47CE8", "#191129"],
 ];
 /* Icônes au trait, une seule famille dans toute l'application. */
 const ICONES_SVG = {
@@ -524,11 +525,11 @@ function Ic({ n, s = 20, c = "currentColor", w = 1.8 }) {
 }
 const ICONE_ONGLET = { accueil: "home", todo: "calendar", exercice: "target", dossiers: "folder", grille: "grid",
   colleges: "list", cours: "book", cards: "cards", ai: "sparkle", stats: "chart", horloge: "clock",
-  resultats: "award", erreurs: "alert", fichesia: "book" };
+  resultats: "award", erreurs: "alert", fichesia: "book", sessions: "clock" };
 /* barre du bas : les quatre écrans de tous les jours, le reste derrière « Plus » */
 const BARRE = [["accueil", "Accueil"], ["todo", "Planning"], ["grille", "Grille"], ["exercice", "Exercices"]];
 /* « Exercices » regroupe l'entraînement, les dossiers et les résultats */
-const SOUS_EXERCICES = [["exercice", "S'entraîner"], ["dossiers", "Dossiers"], ["resultats", "Résultats"]];
+const SOUS_EXERCICES = [["exercice", "S'entraîner"], ["dossiers", "Dossiers"], ["sessions", "Sessions"], ["resultats", "Résultats"]];
 const ongletBarre = (v) => (SOUS_EXERCICES.some(([x]) => x === v) ? "exercice" : v);
 const GROUPES_PLUS = [
   ["Apprendre", ["fichesia", "colleges", "cards"]],
@@ -6022,6 +6023,7 @@ function App() {
   const [echeances, setEcheances] = useState(ECHEANCES_INIT);
   const [cartesCarnet, setCartesCarnet] = useState([]);
   const [fichesIA, setFichesIA] = useState([]);
+  const [sessionsD, setSessionsD] = useState([]);
   const [ficheOuverte, setFicheOuverte] = useState(null);
   const [dossierIA, setDossierIA] = useState(null);
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
@@ -6077,6 +6079,7 @@ function App() {
         const anciennes = d.fiches || [];
         if (anciennes.length && !f.length) { f = anciennes; try { await poserLourd("fiches", f); } catch (x) {} }
         setFiches(f);
+        try { setSessionsD((await prendreLourd("sessionsDossier")) || []); } catch (x) {}
         setTaches(d.taches || []);
         setDossiers(d.dossiers || []);
         setSeances(d.seances || []);
@@ -6276,10 +6279,24 @@ function App() {
     const causes = {};
     (it.qcm || []).forEach((q) => (q.pq || []).forEach((k) => { causes[k] = (causes[k] || 0) + 1; }));
     const lc = Object.entries(causes).map(([k, n]) => `${(CAUSES_QCM.find((c) => c.k === k) || {}).nom} (${n})`);
-    return [...notions, ...(lc.length ? ["Erreurs QCM : " + lc.join(", ")] : [])].join(" ; ");
+    const pf = pointFaible(sessionsD);
+    return [...notions, ...(lc.length ? ["Erreurs QCM : " + lc.join(", ")] : []),
+      ...(pf ? [`Compétence la plus faible dans les dossiers : ${nomDomaine(pf.k)} (${pf.pct} % de réussite), à faire travailler par au moins 2 questions`] : [])].join(" ; ");
   };
+  /* sessions de dossiers : dans IndexedDB, la réserve qui a de la place */
+  const majSessions = (f) => setSessionsD((l) => {
+    const n = f(l);
+    poserLourd("sessionsDossier", n).catch(() => setAlerte("La session n'a pas pu être enregistrée sur cet appareil."));
+    return n;
+  });
   const terminerDossier = (id, r) => {
-    setItems((l) => l.map((i) => i.id === id ? { ...i, dossiersIA: [...(i.dossiersIA || []), r] } : i));
+    const { dossier: dd, reps: rr, corr: cc, points: pp, domaines: dm, refait, ...resume } = r;
+    const it = items.find((i) => i.id === id) || {};
+    const col = colleges.find((c) => c.id === it.collegeId);
+    if (dd) majSessions((l) => [...l, { id: uid(), d: r.d, ts: Date.now(), itemId: id, numero: it.numero, itemTitre: it.titre || "",
+      collegeId: it.collegeId || null, collegeNom: col ? col.nom : "", titre: r.titre, note: r.note,
+      dossier: dd, reps: rr, corr: cc, points: pp, domaines: dm, refait: !!refait }]);
+    setItems((l) => l.map((i) => i.id === id ? { ...i, dossiersIA: [...(i.dossiersIA || []), resume] } : i));
     setErreurs((l) => {
       const deja = new Set(l.filter((e) => e.genre === "notion" && e.itemId === id).map((e) => sansAccent(e.texte)));
       const neuves = (r.faibles || []).filter((t) => t && !deja.has(sansAccent(t)))
@@ -6394,7 +6411,7 @@ function App() {
 
   const exporter = () => {
     const b = new Blob([JSON.stringify({ colleges, items, cartes, qcms, annales, resultats,
-      erreurs, cours, fiches, taches, dossiers, seances, notesJour, repousses, echeances, cartesCarnet, fichesIA }, null, 2)], { type: "application/json" });
+      erreurs, cours, fiches, taches, dossiers, seances, notesJour, repousses, echeances, cartesCarnet, fichesIA, sessionsDossier: sessionsD }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(b); a.download = `edn-go-${VERSION}-${auj()}.json`; a.click();
     URL.revokeObjectURL(a.href);
@@ -6422,6 +6439,7 @@ function App() {
           if (d.echeances) setEcheances(fusionEcheances(d.echeances));
           if (d.cartesCarnet) setCartesCarnet(d.cartesCarnet);
           if (d.fichesIA) setFichesIA(d.fichesIA);
+          if (Array.isArray(d.sessionsDossier)) majSessions(() => d.sessionsDossier);
           setAlerte(`Sauvegarde restaurée : ${(d.items || []).length} items, ${(d.qcms || []).length} QCM, `
             + `${(d.cartes || []).length} flashcards, ${(d.fiches || []).length} fiche(s). Les PDF ne sont pas dans l'export.`);
           return;
@@ -6707,14 +6725,18 @@ function App() {
         );
       })()}
       {dossierIA && (() => {
-        const it = items.find((x) => x.id === dossierIA.itemId);
+        const rv = dossierIA.revoir;
+        const it = items.find((x) => x.id === dossierIA.itemId)
+          || (rv ? { id: null, numero: rv.numero, titre: rv.itemTitre, collegeId: rv.collegeId } : null);
         if (!it) return null;
         return (
           <DossierIA key={dossierIA.n} item={it} college={colleges.find((c) => c.id === it.collegeId)}
-            faiblesses={faiblessesDe(it)} consigne={dossierIA.consigne}
+            faiblesses={rv ? "" : faiblessesDe(it)} consigne={dossierIA.consigne}
+            revoir={rv} rejouer={dossierIA.rejouer}
             onFermer={() => setDossierIA(null)}
-            onRecommencer={() => setDossierIA({ ...dossierIA, n: Date.now() })}
-            onTermine={(r) => terminerDossier(it.id, r)} />
+            onRecommencer={() => setDossierIA({ itemId: it.id, consigne: rv ? "" : dossierIA.consigne, n: Date.now() })}
+            onRejouer={(d) => setDossierIA({ itemId: it.id, consigne: "", rejouer: { dossier: d }, n: Date.now() })}
+            onTermine={(r) => it.id && terminerDossier(it.id, r)} />
         );
       })()}
 
@@ -6844,6 +6866,10 @@ function App() {
           <Dossiers dossiers={dossiers} onMaj={setDossiers} items={items} colleges={colleges}
             onLancer={(d) => setDossierActif(d)} />
           </>
+        ) : vue === "sessions" ? (
+          <Sessions sessions={sessionsD} colleges={colleges}
+            onOuvrir={(sx) => setDossierIA({ itemId: sx.itemId, consigne: "", revoir: sx, n: Date.now() })}
+            onSupprimer={(id) => majSessions((l) => l.filter((x) => x.id !== id))} />
         ) : vue === "cards" ? (
           <MyCards fiches={fiches} onMaj={setFiches} items={items} colleges={colleges}
             onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
@@ -10105,6 +10131,7 @@ Format JSON exact :
   "questions": [
     {
       "type": "qrm" | "qru" | "qroc" | "libre" | "image",
+      "domaine": "diagnostic" | "examens" | "traitement" | "physiopathologie" | "complications",
       "infos": "nouvelles informations révélées avant cette question, ou chaîne vide",
       "image": "description de l'examen pour le type image, sinon chaîne vide",
       "question": "énoncé",
@@ -10115,7 +10142,8 @@ Format JSON exact :
   ],
   "points_cles": ["3 à 5 points à retenir du dossier"]
 }
-"propositions" est une liste vide pour qroc et libre ; "reponses" est une liste vide pour qrm, qru et image.`,
+"propositions" est une liste vide pour qroc et libre ; "reponses" est une liste vide pour qrm, qru et image.
+"domaine" : la compétence évaluée par la question (diagnostic = clinique et démarche diagnostique ; examens = biologie, imagerie, ECG, interprétation ; traitement = prise en charge, prescription, urgence ; physiopathologie = mécanismes, étiologies, facteurs de risque ; complications = évolution, gravité, surveillance). Couvre au moins 3 domaines différents.`,
     message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.faiblesses ? `\nPoints faibles de l'étudiant sur cet item, à travailler en priorité : ${d.faiblesses}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
   correction: {
@@ -10655,28 +10683,234 @@ function pointsDossier(q, rep) {
 }
 const NOM_TYPE = { qrm: "QRM", qru: "QRU", qroc: "QROC", libre: "Réponse libre", image: "Imagerie" };
 
-function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, onRecommencer }) {
-  const [phase, setPhase] = useState("chargement");
-  const [dossier, setDossier] = useState(null);
+/* ---------- sessions : historique des dossiers et compétences ---------- */
+const DOMAINES_D = [
+  ["diagnostic", "Diagnostic et clinique", "#5B9CF0"],
+  ["examens", "Examens et imagerie", "#4FC3D9"],
+  ["traitement", "Traitement et prise en charge", "#B47CE8"],
+  ["physiopathologie", "Physiopathologie et étiologies", "#EFC94C"],
+  ["complications", "Complications et surveillance", "#F0A63C"],
+];
+const nomDomaine = (k) => (DOMAINES_D.find((d) => d[0] === k) || [k, "Autre"])[1];
+const coulDomaine = (k) => (DOMAINES_D.find((d) => d[0] === k) || [k, "", T.ink2])[2];
+/* catégorie d'une question : donnée par l'IA, sinon devinée sur l'énoncé */
+function domaineDe(q) {
+  if (q && DOMAINES_D.some((d) => d[0] === q.domaine)) return q.domaine;
+  const t = sansAccent(String((q && q.question) || ""));
+  if (/trait|prise en charge|prescri|posolog|therapeut|antibio|chirurg|conduite a tenir|administr|dose|conseil|mesures|education/.test(t)) return "traitement";
+  if (/complicat|surveill|evolution|suivi|pronostic|gravite|risque de/.test(t)) return "complications";
+  if ((q && q.type === "image") || /examen|bilan|biolog|imagerie|echograph|scanner|irm|ecg|radio|dosage|interpret|resultat/.test(t)) return "examens";
+  if (/mecanisme|physiopath|etiolog|cause|facteur|pourquoi/.test(t)) return "physiopathologie";
+  return "diagnostic";
+}
+const coulNote = (n) => (n >= 14 ? "#35B48C" : n >= 10 ? "#EAC53F" : "#E4685D");
+const coulPct = (p) => (p >= 70 ? "#35B48C" : p >= 50 ? "#EAAE43" : "#E4685D");
+const fmtDate = (d) => { try { return new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }); } catch (e) { return d; } };
+
+/* réussite par catégorie : somme des points / nombre de questions */
+function statsDomaines(sessions) {
+  const st = {};
+  DOMAINES_D.forEach(([k]) => (st[k] = { pts: 0, n: 0, ratees: [] }));
+  const types = {};
+  sessions.forEach((s) => {
+    const qs = (s.dossier && s.dossier.questions) || [];
+    qs.forEach((q, j) => {
+      const p = (s.points || [])[j];
+      if (p === null || p === undefined) return;
+      const k = (s.domaines || [])[j] || domaineDe(q);
+      if (!st[k]) st[k] = { pts: 0, n: 0, ratees: [] };
+      st[k].pts += p; st[k].n += 1;
+      if (p < 1) st[k].ratees.push({ s, j, p });
+      const ty = NOM_TYPE[q.type] || "Autre";
+      types[ty] = types[ty] || { pts: 0, n: 0 };
+      types[ty].pts += p; types[ty].n += 1;
+    });
+  });
+  return { st, types };
+}
+/* la catégorie la plus faible, pour orienter les prochains dossiers */
+function pointFaible(sessions) {
+  const { st } = statsDomaines(sessions.slice(-30));
+  const l = Object.entries(st).filter(([, v]) => v.n >= 4).map(([k, v]) => [k, Math.round((v.pts / v.n) * 100)]).sort((a, b) => a[1] - b[1]);
+  return l.length && l[0][1] < 70 ? { k: l[0][0], pct: l[0][1] } : null;
+}
+
+function Sessions({ sessions, colleges, onOuvrir, onSupprimer }) {
+  const [col, setCol] = useState("tous");
+  const [ouvert, setOuvert] = useState(null);
+  const [suppr, setSuppr] = useState(null);
+  const colsPresents = colleges.filter((c) => sessions.some((s) => s.collegeId === c.id));
+  const liste = sessions.filter((s) => col === "tous" || s.collegeId === col);
+  const { st, types } = useMemo(() => statsDomaines(liste), [liste]);
+  const doms = Object.entries(st).filter(([, v]) => v.n > 0)
+    .map(([k, v]) => ({ k, pct: Math.round((v.pts / v.n) * 100), n: v.n, ratees: v.ratees }))
+    .sort((a, b) => a.pct - b.pct);
+  const moy = liste.length ? Math.round((liste.reduce((a, s) => a + (Number(s.note) || 0), 0) / liste.length) * 10) / 10 : 0;
+  const recents = liste.slice(-5), anciens = liste.slice(-10, -5);
+  const m = (l) => l.reduce((a, s) => a + (Number(s.note) || 0), 0) / l.length;
+  const tendance = recents.length >= 3 && anciens.length >= 3 ? Math.round((m(recents) - m(anciens)) * 10) / 10 : null;
+  const carte = { background: T.card, borderRadius: 14, border: `1px solid ${T.line}` };
+  const titreBloc = { color: T.ink2, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" };
+
+  if (!sessions.length) return (
+    <div className="p-6 text-center" style={carte}>
+      <p className="text-sm mb-1" style={{ fontWeight: 650 }}>Aucune session pour l'instant</p>
+      <p className="text-xs" style={{ color: T.ink2, lineHeight: 1.6 }}>Chaque dossier progressif terminé s'enregistre ici avec ta note, tes réponses et la correction.
+        Après quelques dossiers, tu verras dans quelle catégorie tu perds le plus de points.</p>
+    </div>
+  );
+
+  return (
+    <div className="vue">
+      {colsPresents.length > 1 && (
+        <div className="flex gap-1.5 mb-4 overflow-x-auto pb-1">
+          {[["tous", "Tous"], ...colsPresents.map((c) => [c.id, c.nom])].map(([id, nom]) => (
+            <PuceD key={id} on={col === id} onClick={() => { setCol(id); setOuvert(null); }}>{nom}</PuceD>
+          ))}
+        </div>
+      )}
+
+      {/* chiffres clés */}
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        {[["Sessions", String(liste.length), T.ink],
+          ["Moyenne", liste.length ? String(moy).replace(".", ",") + " /20" : "–", liste.length ? coulNote(moy) : T.ink2],
+          ["Tendance", tendance === null ? "–" : (tendance >= 0 ? "+" : "") + String(tendance).replace(".", ","), tendance === null ? T.ink2 : tendance >= 0 ? "#35B48C" : "#E4685D"]]
+          .map(([l, v, c]) => (
+            <div key={l} className="p-3" style={carte}>
+              <p className="text-xs" style={{ color: T.ink2 }}>{l}</p>
+              <p style={{ fontSize: 20, fontWeight: 700, color: c, letterSpacing: "-0.02em" }}>{v}</p>
+            </div>
+          ))}
+      </div>
+
+      {/* compétences */}
+      {doms.length > 0 && (
+        <div className="mb-4 p-4" style={carte}>
+          <p className="text-xs mb-3" style={titreBloc}>Tes compétences</p>
+          {doms.map((d, i) => {
+            const faible = i === 0 && d.pct < 70 && d.n >= 3;
+            return (
+              <div key={d.k} className="mb-2.5">
+                <button onClick={() => setOuvert(ouvert === d.k ? null : d.k)} className="w-full text-left">
+                  <div className="flex items-baseline gap-2 mb-1">
+                    <span className="flex-1 text-sm" style={{ fontWeight: 600 }}>
+                      {nomDomaine(d.k)}
+                      {faible && <span className="text-xs ml-2 px-1.5 py-0.5" style={{ borderRadius: 6, background: "#2A0F12", color: "#FF8A80", fontWeight: 700 }}>ton point faible</span>}
+                    </span>
+                    <span className="text-xs" style={{ color: T.ink2 }}>{d.n} q.</span>
+                    <span className="text-sm" style={{ fontWeight: 800, color: coulPct(d.pct), minWidth: 42, textAlign: "right" }}>{d.pct} %</span>
+                  </div>
+                  <div style={{ height: 8, borderRadius: 99, background: T.line, overflow: "hidden" }}>
+                    <div style={{ width: `${Math.max(d.pct, 2)}%`, height: "100%", borderRadius: 99, background: coulPct(d.pct), transition: "width 300ms ease" }} />
+                  </div>
+                </button>
+                {ouvert === d.k && (
+                  <div className="mt-2 mb-1" style={{ borderRadius: 10, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+                    {d.ratees.length === 0 && <p className="text-xs p-3" style={{ color: T.ink2 }}>Aucune question ratée ici.</p>}
+                    {[...d.ratees].reverse().slice(0, 15).map(({ s, j, p }, x) => (
+                      <button key={x} onClick={() => onOuvrir(s)} className="w-full text-left px-3 py-2.5 flex gap-2.5 items-start"
+                        style={{ borderTop: x ? `1px solid ${T.line}` : "none", background: T.paper }}>
+                        <span className="shrink-0 text-xs px-1.5 py-0.5" style={{ borderRadius: 6, fontWeight: 800,
+                          background: (p > 0 ? "#E08A2E" : "#E4685D") + "22", color: p > 0 ? "#E08A2E" : "#E4685D" }}>{String(p).replace(".", ",")}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-xs" style={{ lineHeight: 1.45 }}>{s.dossier.questions[j].question}</span>
+                          <span className="block text-xs mt-0.5" style={{ color: T.ink2 }}>Item {s.numero} · {fmtDate(s.d)}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <p className="text-xs mt-3" style={{ color: T.ink2, lineHeight: 1.5 }}>Touche une catégorie pour voir les questions ratées. Les prochains dossiers insistent sur ton point faible.</p>
+          {Object.keys(types).length > 1 && (
+            <div className="flex flex-wrap gap-1.5 mt-3 pt-3" style={{ borderTop: `1px solid ${T.line}` }}>
+              {Object.entries(types).map(([ty, v]) => {
+                const pc = Math.round((v.pts / v.n) * 100);
+                return <span key={ty} className="text-xs px-2 py-1" style={{ borderRadius: 7, background: coulPct(pc) + "18", color: coulPct(pc), fontWeight: 650 }}>{ty} {pc} %</span>;
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* historique */}
+      <p className="text-xs mb-2" style={titreBloc}>Historique</p>
+      {[...liste].reverse().map((s) => (
+        <div key={s.id} className="mb-2" style={carte}>
+          <button onClick={() => onOuvrir(s)} className="w-full text-left flex items-center gap-3 px-3.5 py-3">
+            <span className="shrink-0 text-center" style={{ width: 52 }}>
+              <span className="block" style={{ fontSize: 19, fontWeight: 750, color: coulNote(s.note), letterSpacing: "-0.02em" }}>{String(s.note).replace(".", ",")}</span>
+              <span className="block text-xs" style={{ color: T.ink2 }}>/ 20</span>
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm truncate" style={{ fontWeight: 650 }}>{s.titre || "Dossier"}{s.refait ? " · refait" : ""}</span>
+              <span className="block text-xs truncate" style={{ color: T.ink2 }}>Item {s.numero}. {s.itemTitre}</span>
+              <span className="flex gap-1 mt-1.5">
+                {(s.points || []).map((p, j) => (
+                  <span key={j} title={nomDomaine((s.domaines || [])[j])} style={{ width: 14, height: 5, borderRadius: 99,
+                    background: p === null ? T.line : p >= 1 ? "#35B48C" : p > 0 ? "#E08A2E" : "#E4685D" }} />
+                ))}
+              </span>
+            </span>
+            <span className="shrink-0 text-xs" style={{ color: T.ink2 }}>{fmtDate(s.d)}</span>
+          </button>
+          <div className="flex justify-end px-3 pb-2 -mt-1">
+            {suppr === s.id ? (
+              <span className="flex gap-2 items-center">
+                <span className="text-xs" style={{ color: T.ink2 }}>Supprimer ?</span>
+                <button onClick={() => setSuppr(null)} className="text-xs px-2 py-1" style={{ color: T.ink2 }}>Non</button>
+                <button onClick={() => { onSupprimer(s.id); setSuppr(null); }} className="text-xs px-2 py-1" style={{ borderRadius: 7, background: "#2A0F12", color: "#FF8A80", fontWeight: 700 }}>Oui</button>
+              </span>
+            ) : (
+              <button onClick={() => setSuppr(s.id)} className="text-xs px-2 py-1" style={{ color: T.ink2 }}>Supprimer</button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, onRecommencer, revoir, rejouer, onRejouer }) {
+  const [phase, setPhase] = useState(revoir ? "resultat" : "chargement");
+  const [dossier, setDossier] = useState(revoir ? revoir.dossier : null);
   const [k, setK] = useState(0);
-  const [reps, setReps] = useState([]);
-  const [corr, setCorr] = useState(null);
+  const [reps, setReps] = useState(revoir ? revoir.reps || [] : []);
+  const [corr, setCorr] = useState(revoir ? revoir.corr || null : null);
   const [erreur, setErreur] = useState(null);
   const [quitter, setQuitter] = useState(false);
   const bas = useRef(null);
-  const fini = useRef(false);
+  const fini = useRef(!!revoir);
 
+  const demarrer = (d) => {
+    const qs = (d.questions || []).filter((q) => q && q.question).slice(0, 7);
+    if (!qs.length) throw new Error("Dossier vide, réessaie.");
+    setDossier({ ...d, questions: qs }); setReps(qs.map((q) => (estQcm(q) ? [] : ""))); setK(0); setPhase("question");
+  };
   const lancer = () => {
     setPhase("chargement"); setErreur(null);
     appelIA("dossier", { item: `${item.numero}. ${item.titre}`, college: college ? college.nom : "", faiblesses, consigne })
-      .then((d) => {
-        const qs = (d.questions || []).filter((q) => q && q.question).slice(0, 7);
-        if (!qs.length) throw new Error("Dossier vide, réessaie.");
-        setDossier({ ...d, questions: qs }); setReps(qs.map((q) => (estQcm(q) ? [] : ""))); setK(0); setPhase("question");
-      })
+      .then(demarrer)
       .catch((e) => { setErreur(e); setPhase("erreur"); });
   };
-  useEffect(lancer, []);
+  useEffect(() => { if (revoir) return; if (rejouer) demarrer(rejouer.dossier); else lancer(); }, []);
+  /* refaire un dossier déjà fait : tout, ou seulement les questions ratées
+     (les informations des questions sautées sont gardées pour suivre l'histoire) */
+  const refaire = (seulementRatees) => {
+    const src = dossier.questions;
+    let infosSautees = [];
+    const garde = [];
+    src.forEach((qq, j) => {
+      const p = pointsDe(j);
+      if (!seulementRatees || p === null || p < 1) {
+        garde.push({ ...qq, infos: [...infosSautees, qq.infos].filter(Boolean).join(" ") });
+        infosSautees = [];
+      } else infosSautees.push(qq.infos);
+    });
+    onRejouer({ titre: dossier.titre, contexte: dossier.contexte, points_cles: dossier.points_cles || [], questions: garde });
+  };
   useEffect(() => { if (bas.current) bas.current.scrollIntoView({ behavior: "smooth", block: "start" }); }, [k, phase]);
 
   const qs = dossier ? dossier.questions : [];
@@ -10715,7 +10949,9 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
   useEffect(() => {
     if (phase === "resultat" && !fini.current && corr && !corr.echec) {
       fini.current = true;
-      onTermine({ d: auj(), note, titre: dossier.titre || "", faibles: corr.a_retravailler || [] });
+      onTermine({ d: auj(), note, titre: dossier.titre || "", faibles: corr.a_retravailler || [],
+        dossier: { titre: dossier.titre || "", contexte: dossier.contexte, questions: qs, points_cles: dossier.points_cles || [] },
+        reps, corr, points: qs.map((_, j) => pointsDe(j)), domaines: qs.map(domaineDe), refait: !!rejouer });
     }
   }, [phase, corr]);
 
@@ -10737,7 +10973,7 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
               <button onClick={() => (phase === "question" && k > 0 ? setQuitter(true) : onFermer())} aria-label="Fermer"
                 className="flex items-center justify-center" style={{ width: 38, height: 38, borderRadius: 10, color: T.ink }}><Ic n="close" s={20} /></button>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm truncate" style={{ fontWeight: 650 }}>Dossier progressif</span>
+                <span className="block text-sm truncate" style={{ fontWeight: 650 }}>{revoir ? `Session du ${fmtDate(revoir.d)}` : rejouer ? "Dossier refait" : "Dossier progressif"}</span>
                 <span className="block text-xs truncate" style={{ color: T.ink2 }}>{item.numero}. {item.titre}</span>
               </span>
               {phase === "question" && <span className="text-xs" style={{ color: T.ink2, fontWeight: 600 }}>{k + 1} / {qs.length}</span>}
@@ -10843,6 +11079,7 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
                 <p className="text-sm mt-2" style={{ color: T.ink2 }}>{dossier.titre}</p>
                 {corr && corr.bilan && <p className="text-sm mt-3 mx-auto" style={{ maxWidth: 520, lineHeight: 1.6 }}>{corr.bilan}</p>}
                 {corr && corr.echec && <p className="text-xs mt-3" style={{ color: T.bas }}>Correction des réponses ouvertes impossible : {corr.echec}</p>}
+                {!revoir && corr && !corr.echec && <p className="text-xs mt-2" style={{ color: T.ink2 }}>✓ Enregistré dans Sessions</p>}
               </div>
 
               {corr && (corr.a_retravailler || []).length > 0 && (
@@ -10861,14 +11098,16 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
                 return (
                   <div key={j} className="mb-3 p-4" style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}` }}>
                     <div className="flex items-start gap-2 mb-2">
-                      <span className="flex-1 text-sm" style={{ fontWeight: 650, lineHeight: 1.45 }}>Q{j + 1}. {qq.question}</span>
+                      <span className="flex-1 text-sm" style={{ fontWeight: 650, lineHeight: 1.45 }}>
+                        <span className="block text-xs mb-0.5" style={{ color: coulDomaine(domaineDe(qq)), fontWeight: 700 }}>{nomDomaine(domaineDe(qq))}</span>
+                        Q{j + 1}. {qq.question}</span>
                       <span className="shrink-0 text-xs px-2 py-0.5" style={{ borderRadius: 7, fontWeight: 800,
                         background: coulPts(p) + "22", color: coulPts(p) }}>{p === null ? "–" : String(p).replace(".", ",")} pt</span>
                     </div>
                     {estQcm(qq) ? (
                       <div className="flex flex-col gap-1 mb-2">
                         {(qq.propositions || []).map((pp, i) => {
-                          const choisi = reps[j].includes(i);
+                          const choisi = (reps[j] || []).includes(i);
                           const etat = pp.juste ? (choisi ? "ok" : "oubli") : choisi ? "faux" : "neutre";
                           const cl = { ok: "#35B48C", oubli: "#35B48C", faux: "#E4685D", neutre: T.ink2 }[etat];
                           return (
@@ -10917,10 +11156,23 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
                 {k < qs.length - 1 ? "Valider et continuer" : "Terminer et corriger"}
               </button>
             ) : (
+              revoir ? (() => {
+                const nbRatees = qs.filter((_, j) => { const p = pointsDe(j); return p === null || p < 1; }).length;
+                return (
+                  <>
+                    <button onClick={() => refaire(false)} className="flex-1 py-3.5 text-sm" style={{ borderRadius: 12, fontWeight: 650, border: `1px solid ${T.line}`, color: T.ink }}>Tout refaire</button>
+                    {nbRatees > 0 && item.id && (
+                      <button onClick={() => refaire(true)} className="flex-1 py-3.5 text-sm" style={{ borderRadius: 12, fontWeight: 700, background: T.accent, color: "#fff" }}>Refaire les ratées ({nbRatees})</button>
+                    )}
+                    <button onClick={onFermer} aria-label="Fermer" className="px-4 py-3.5 text-sm" style={{ borderRadius: 12, border: `1px solid ${T.line}`, color: T.ink2 }}>✕</button>
+                  </>
+                );
+              })() : (
               <>
                 <button onClick={onRecommencer} className="flex-1 py-3.5 text-sm" style={{ borderRadius: 12, fontWeight: 650, border: `1px solid ${T.line}`, color: T.ink }}>Nouveau dossier</button>
                 <button onClick={onFermer} className="flex-1 py-3.5 text-sm" style={{ borderRadius: 12, fontWeight: 700, background: T.accent, color: "#fff" }}>Terminer</button>
               </>
+              )
             )}
           </div>
         </div>
