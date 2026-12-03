@@ -6024,6 +6024,7 @@ function App() {
   const [cartesCarnet, setCartesCarnet] = useState([]);
   const [fichesIA, setFichesIA] = useState([]);
   const [sessionsD, setSessionsD] = useState([]);
+  const [sourcesInfo, setSourcesInfo] = useState(null);
   const [ficheOuverte, setFicheOuverte] = useState(null);
   const [dossierIA, setDossierIA] = useState(null);
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
@@ -6080,6 +6081,7 @@ function App() {
         if (anciennes.length && !f.length) { f = anciennes; try { await poserLourd("fiches", f); } catch (x) {} }
         setFiches(f);
         try { setSessionsD((await prendreLourd("sessionsDossier")) || []); } catch (x) {}
+        chargerSources().then((S) => setSourcesInfo(infoSources(S)));
         setTaches(d.taches || []);
         setDossiers(d.dossiers || []);
         setSeances(d.seances || []);
@@ -6422,6 +6424,14 @@ function App() {
     r.onload = () => {
       try {
         const d = JSON.parse(r.result);
+        /* sources des collèges : texte des livres découpé par item */
+        if (d && d.items && !Array.isArray(d.items) && Array.isArray(d.livres)) {
+          poserLourd("sources", d).then(() => {
+            SOURCES = d; setSourcesInfo(infoSources(d));
+            setAlerte(`Sources importées : ${d.livres.length} livres, ${Object.keys(d.items).length} items couverts. Les fiches, QCM et dossiers s'appuient maintenant dessus.`);
+          }).catch(() => setAlerte("Sources trop lourdes pour la place disponible sur cet appareil."));
+          return;
+        }
         /* sauvegarde complète : elle contient des items ou des collèges */
         if (!Array.isArray(d) && (Array.isArray(d.items) || Array.isArray(d.colleges))) {
           if (d.colleges?.length) setColleges(d.colleges);
@@ -6721,7 +6731,18 @@ function App() {
             onFiche={(id) => { setHubItem(null); setFicheOuverte(id); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
             onCreerFiche={(x) => { setHubItem(null); setFicheOuverte(null); setFicheACreer({ texte: x.titre, itemId: x.id, n: Date.now() }); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
             onOuvrirComplet={(id) => { setHubItem(null); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }}
-            onEtoile={basculerEtoile} onNotionFait={basculerNotion} />
+            onEtoile={basculerEtoile} onNotionFait={basculerNotion}
+            onGenererQcm={async (x) => {
+              const col = colleges.find((c) => c.id === x.collegeId);
+              const deja = qcms.filter((c) => c.itemId === x.id).slice(-25).map((c) => c.enonce).join(" | ").slice(0, 3000);
+              const r = await appelIA("qcm", { item: `${x.numero}. ${x.titre}`, college: col ? col.nom : "", numero: x.numero, requete: x.titre, deja });
+              const nv = (r.qcms || []).filter((c) => c && c.enonce && (c.props || []).length >= 4)
+                .map((c) => ({ id: uid(), itemId: x.id, ia: true, enonce: c.enonce, explication: c.explication || "",
+                  props: c.props.slice(0, 5).map((p) => ({ txt: String(p.t || p.txt || ""), vrai: !!p.vrai })) }));
+              if (!nv.length) throw new Error("Aucun QCM lisible, réessaie.");
+              setQcms((l) => [...l, ...nv]);
+              return nv.length;
+            }} />
         );
       })()}
       {dossierIA && (() => {
@@ -6915,7 +6936,7 @@ function App() {
             revision={revision} onRevision={lancerRevision}
             rattrapage={rattrapage} onRattrapage={lancerRattrapage} place={place} poidsAffiche={echec}
             onLancerPaquet={(p) => setSession(p)}
-            onGrille={() => setVue("grille")} onExporter={exporter} onImporter={importer} />
+            onGrille={() => setVue("grille")} onExporter={exporter} onImporter={importer} sources={sourcesInfo} />
         )}
       </main>
       </div>
@@ -7057,7 +7078,7 @@ function Selecteur({ items, colleges, cartes, qcms, onLancer, onFermer }) {
 
 function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, onOuvrirItem,
   testes, solides, jours, nbExos, nbAnnales, onSession, onSessionCollege, revision, onRevision,
-  rattrapage, onRattrapage, onGrille, onExporter, onImporter, onLancerPaquet, place, poidsAffiche,
+  rattrapage, onRattrapage, onGrille, onExporter, onImporter, onLancerPaquet, place, poidsAffiche, sources,
   onComprendre, onNoteItem, notesJour, onNoteJour, repousses, onReporter, onVue, erreurs = [],
   echeances, onEcheances,
   seances = [], cartesCarnet = [] }) {
@@ -7300,6 +7321,11 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         <label className="px-3 py-2 rounded-lg text-xs cursor-pointer"
           style={{ border: `1px solid ${T.line}`, background: T.card }}>
           Importer<input type="file" accept=".json" onChange={onImporter} className="hidden" />
+        </label>
+        <label className="px-3 py-2 rounded-lg text-xs cursor-pointer"
+          style={{ border: `1px solid ${sources ? "#35B48C55" : T.line}`, background: T.card, color: sources ? "#6FD6B4" : T.ink }}>
+          {sources ? `Sources : ${sources.livres.length} livres · ${sources.n} items` : "Importer les sources des collèges"}
+          <input type="file" accept=".json,application/json" onChange={onImporter} className="hidden" />
         </label>
       </div>
     </div>
@@ -9759,7 +9785,15 @@ function Recherche({ items, colleges, fiches, onItem, onFiche, onCreerFiche, onF
 
 /* Tout ce qui concerne un item, réuni sur une page. */
 function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier, onEntrainer, onFiche, onCreerFiche,
-  onOuvrirComplet, onEtoile, onNotionFait }) {
+  onOuvrirComplet, onEtoile, onNotionFait, onGenererQcm }) {
+  const [qcmEtat, setQcmEtat] = useState(null);
+  const genererQcm = async () => {
+    if (qcmEtat === "cours") return;
+    setQcmEtat("cours");
+    try { const n = await onGenererQcm(item); setQcmEtat(`ok:${n}`); }
+    catch (e) { setQcmEtat(`err:${e.message}`); }
+  };
+  const avecSource = sourceCouvre(item.numero);
   const col = colleges.find((c) => c.id === item.collegeId);
   const n = nivC(item);
   const N = NIVEAUX_C[n] || NIVEAUX_C[0];
@@ -9821,7 +9855,13 @@ function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier,
         <div className="grid gap-2.5 mb-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
           <Tuile fort ic="sparkle" titre="Dossier progressif" sous="7 questions, note EDN" onClick={() => onDossier(item)} />
           <Tuile ic="target" titre="S'entraîner" sous={nbExos ? `${nbExos} QCM et flashcards` : "Aucun QCM écrit sur l'item"} off={!nbExos} onClick={() => onEntrainer(item.id)} />
-          <Tuile ic="book" titre={fs.length ? "Nouvelle fiche" : "Créer la fiche"} sous="Générée par l'IA, en PDF" onClick={() => onCreerFiche(item)} />
+          <Tuile ic="book" titre={fs.length ? "Nouvelle fiche" : "Créer la fiche"} sous={avecSource ? "IA + livre du collège, en PDF" : "Générée par l'IA, en PDF"} onClick={() => onCreerFiche(item)} />
+          <Tuile ic="sparkle" titre={qcmEtat === "cours" ? "QCM en cours…" : "8 QCM IA"}
+            sous={qcmEtat === "cours" ? "Environ 40 secondes"
+              : qcmEtat && qcmEtat.startsWith("ok:") ? `✓ ${qcmEtat.slice(3)} QCM ajoutés à S'entraîner`
+              : qcmEtat && qcmEtat.startsWith("err:") ? qcmEtat.slice(4)
+              : avecSource ? "Tirés du livre du collège" : "Générés par l'IA"}
+            onClick={genererQcm} />
           <Tuile ic="grid" titre="Cours et suivi" sous="Compréhension, QCM, notes" onClick={() => onOuvrirComplet(item.id)} />
         </div>
 
@@ -10146,6 +10186,21 @@ Format JSON exact :
 "domaine" : la compétence évaluée par la question (diagnostic = clinique et démarche diagnostique ; examens = biologie, imagerie, ECG, interprétation ; traitement = prise en charge, prescription, urgence ; physiopathologie = mécanismes, étiologies, facteurs de risque ; complications = évolution, gravité, surveillance). Couvre au moins 3 domaines différents.`,
     message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.faiblesses ? `\nPoints faibles de l'étudiant sur cet item, à travailler en priorité : ${d.faiblesses}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
+  qcm: {
+    max: 6000,
+    system: `${REGLES_IA}
+Tu rédiges des QCM type EDN (questions à réponses multiples) sur un item.
+8 QCM. Chacun : un énoncé (court cas clinique ou question directe), exactement 5 propositions, de 1 à 4 justes.
+Surtout des connaissances de rang A, quelques rang B ; varie les thèmes (diagnostic, examens, traitement, complications, chiffres clés).
+Propositions fausses plausibles, pièges classiques de l'EDN ; pas de « toutes les réponses » ni de double négation.
+Format JSON exact :
+{
+  "qcms": [
+    { "enonce": "énoncé", "props": [ { "t": "proposition", "vrai": true } ], "explication": "2 phrases : pourquoi les justes sont justes, et le piège principal" }
+  ]
+}`,
+    message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.deja ? `\nÉvite ces énoncés déjà présents : ${d.deja}` : ""}`,
+  },
   correction: {
     max: 3000,
     system: `${REGLES_IA}
@@ -10218,6 +10273,63 @@ async function ajouterImages(c) {
   return { ...c, images, videos: videos.filter((x) => x && !vv.has(x.video) && vv.add(x.video)) };
 }
 
+/* ---------- sources : le texte des livres des collèges, découpé par item ----------
+   Importées une fois (fichier JSON), gardées dans IndexedDB sur l'appareil.
+   L'IA reçoit les passages utiles de l'item et s'appuie dessus. */
+let SOURCES = null;
+async function chargerSources() {
+  if (SOURCES) return SOURCES;
+  try { SOURCES = (await prendreLourd("sources")) || null; } catch (e) {}
+  return SOURCES;
+}
+const infoSources = (S) => (S && S.items ? { livres: S.livres || [], n: Object.keys(S.items).length } : null);
+const sourceCouvre = (numero) => !!(SOURCES && SOURCES.items && (SOURCES.items[String(numero)] || []).length);
+const livresDe = (numero) => ((SOURCES && SOURCES.items && SOURCES.items[String(numero)]) || []).map((x) => x.l);
+
+/* Choisit les passages les plus utiles dans la limite de « budget » caractères :
+   le livre du collège de l'item d'abord, le début des chapitres (objectifs, rang A),
+   puis les paragraphes qui parlent le plus de la demande. */
+function extraitSource(numero, requete, collegeNom, budget) {
+  const l = (SOURCES && SOURCES.items && SOURCES.items[String(numero)]) || [];
+  if (!l.length) return "";
+  const total = l.reduce((a, x) => a + x.t.length, 0);
+  if (total <= budget) return l.map((x) => `=== ${x.l} ===\n${x.t}`).join("\n\n");
+  const nc = sansAccent(collegeNom || "").replace(/[^a-z]/g, "").slice(0, 6);
+  const principal = (x) => nc && sansAccent(x.l).replace(/[^a-z]/g, "").startsWith(nc);
+  const ordre = [...l].sort((a, b) => (principal(b) ? 1 : 0) - (principal(a) ? 1 : 0) || b.t.length - a.t.length);
+  const parts = ordre.map((x, k) => {
+    const part = ordre.length === 1 ? 1 : k === 0 ? (principal(x) ? 0.6 : 0.45) : (principal(ordre[0]) ? 0.4 : 0.55) / (ordre.length - 1);
+    return Math.max(4000, Math.floor(budget * part));
+  });
+  const mots = [...new Set(sansAccent(requete || "").split(/[^a-z0-9]+/).filter((m) => m.length > 3))];
+  const utiles = /traitement|diagnostic|examen|signes?|urgence|complication|surveillance|definition|etiologie|rang a/;
+  return ordre.map((x, li) => {
+    const blocs = [];
+    let buf = "";
+    x.t.split(/\n\s*\n/).forEach((p) => {
+      if (buf && buf.length + p.length > 1400) { blocs.push(buf); buf = ""; }
+      buf += p + "\n\n";
+    });
+    if (buf) blocs.push(buf);
+    const notes = blocs.map((b, k) => {
+      const t = sansAccent(b);
+      let sc = 0;
+      mots.forEach((m) => { sc += Math.min(t.split(m).length - 1, 6) * 2; });
+      if (utiles.test(t)) sc += 1;
+      if (k < 3) sc += 6;
+      return { k, sc, b };
+    }).sort((a, b) => b.sc - a.sc);
+    const garde = [];
+    let n = 0;
+    for (const z of notes) { if (n + z.b.length > parts[li]) continue; garde.push(z); n += z.b.length; }
+    garde.sort((a, b) => a.k - b.k);
+    let txt = "", prec = -2;
+    garde.forEach((z) => { txt += (z.k !== prec + 1 && prec >= 0 ? "[…]\n" : "") + z.b; prec = z.k; });
+    return `=== ${x.l} ===\n${txt.trim()}`;
+  }).join("\n\n");
+}
+const BUDGET_SOURCE = { fiche: 45000, dossier: 40000, qcm: 40000, correction: 15000 };
+
 async function appelServeur(mode, donnees) {
   let r;
   try {
@@ -10245,8 +10357,20 @@ async function appelServeur(mode, donnees) {
 async function appelIA(mode, donnees) {
   const C = CONSIGNES[mode];
   if (!C) return appelServeur(mode, donnees);
+  let message = C.message(donnees || {}), system = C.system;
+  if (donnees && donnees.numero && BUDGET_SOURCE[mode]) {
+    await chargerSources();
+    const src = extraitSource(donnees.numero, donnees.requete || "", donnees.college || "", BUDGET_SOURCE[mode]);
+    if (src) {
+      system += `\nUne SOURCE (extraits du livre officiel du collège pour cet item) est fournie après la demande.
+Appuie-toi d'abord sur elle : définitions, seuils, chiffres, examens et traitements doivent y correspondre.
+Si une information utile n'y figure pas, tu peux la donner d'après les recommandations, en ajoutant « (hors source) ».
+Le texte vient d'une extraction PDF : ignore numéros de page, en-têtes et coupures de mots.`;
+      message += `\n\nSOURCE :\n${src}`;
+    }
+  }
   try {
-    return await appelServeur("consignes", { system: C.system, message: C.message(donnees || {}), max: C.max });
+    return await appelServeur("consignes", { system, message, max: C.max });
   } catch (e) {
     if (e.code === 400 && /inconnue/i.test(e.message)) return appelServeur(mode, donnees);
     throw e;
@@ -10585,7 +10709,9 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
       const sug = devinerRangement(p, items, colleges);
       const it0 = (itemForce && items.find((i) => i.id === itemForce)) || sug.items[0];
       setEtape("texte");
-      const brut = await appelIA("fiche", { pathologie: p, item: it0 ? `${it0.numero}. ${it0.titre}` : "" });
+      const col0 = it0 ? colleges.find((c) => c.id === it0.collegeId) : null;
+      const brut = await appelIA("fiche", { pathologie: p, item: it0 ? `${it0.numero}. ${it0.titre}` : "",
+        numero: it0 ? it0.numero : null, requete: p, college: col0 ? col0.nom : "" });
       setEtape("images");
       const c = await ajouterImages(brut);
       const parNum = typeof c.item === "number" ? items.find((i) => i.numero === c.item) : null;
@@ -10891,7 +11017,8 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
   };
   const lancer = () => {
     setPhase("chargement"); setErreur(null);
-    appelIA("dossier", { item: `${item.numero}. ${item.titre}`, college: college ? college.nom : "", faiblesses, consigne })
+    appelIA("dossier", { item: `${item.numero}. ${item.titre}`, college: college ? college.nom : "", faiblesses, consigne,
+      numero: item.numero, requete: `${item.titre} ${consigne || ""} ${faiblesses || ""}` })
       .then(demarrer)
       .catch((e) => { setErreur(e); setPhase("erreur"); });
   };
@@ -10929,7 +11056,9 @@ function DossierIA({ item, college, faiblesses, consigne, onFermer, onTermine, o
         : { attendu: qq.reponses || [], reponse_etudiant: reps[j] || "" }),
     }));
     try {
-      const c = await appelIA("correction", { item: `${item.numero}. ${item.titre}`, dossier: { contexte: dossier.contexte, questions: payload } });
+      const c = await appelIA("correction", { item: `${item.numero}. ${item.titre}`, dossier: { contexte: dossier.contexte, questions: payload },
+        numero: item.numero, college: college ? college.nom : "",
+        requete: qs.filter((qq) => !estQcm(qq)).map((qq) => qq.question + " " + (qq.reponses || []).join(" ")).join(" ") });
       setCorr(c);
     } catch (e) {
       setCorr({ ouvertes: [], a_retravailler: [], bilan: "", echec: e.message });

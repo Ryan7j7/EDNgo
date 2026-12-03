@@ -161,7 +161,7 @@ module.exports = async function handler(req, res) {
     ? {
         max: Math.min(Number((donnees || {}).max) || 4000, 8000),
         system: String((donnees || {}).system || "").slice(0, 20000),
-        user: (d) => String(d.message || "").slice(0, 40000),
+        user: (d) => String(d.message || "").slice(0, 150000),
       }
     : MODES[mode];
   if (!M || (mode === "consignes" && !M.system)) return res.status(400).json({ erreur: "Demande inconnue." });
@@ -182,8 +182,8 @@ module.exports = async function handler(req, res) {
     }
     const lire = (x) => extraireJSON((x.content || []).filter((b) => b.type === "text").map((b) => b.text).join(""));
     let resultat = lire(d);
-    /* JSON cassé ou coupé : une seconde tentative si le temps le permet (limite Vercel 60 s) */
-    if (!resultat && Date.now() - debut < 25000) {
+    /* JSON cassé ou coupé : une seconde tentative si le temps le permet (limite Vercel) */
+    if (!resultat && Date.now() - debut < 120000) {
       const second = await appelClaude(entetes, M, donnees, true);
       if (second.r.ok) { d = second.d; resultat = lire(d); }
     }
