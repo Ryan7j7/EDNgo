@@ -10871,26 +10871,78 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
           </div>
         )
       ) : (
-        <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
-          {liste.map((f, k) => {
-            const it = items.find((i) => i.id === f.itemId);
-            const col = colleges.find((x) => x.id === (it ? it.collegeId : f.collegeId));
-            return (
-              <button key={f.id} onClick={() => onOuvrir(f.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
-                style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
-                <span className="shrink-0" style={{ width: 8, height: 8, borderRadius: 99, background: col ? pal(col.nom).fg : T.line }} />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm truncate" style={{ fontWeight: 600 }}>{f.titre}</span>
-                  <span className="block text-xs truncate" style={{ color: T.ink2 }}>
-                    {col ? col.nom : "Sans collège"}{it ? ` · item ${it.numero}` : ""} · {dCourte(f.date)}
-                  </span>
-                </span>
-                <Ic n="chevron" s={16} c={T.ink2} />
-              </button>
-            );
-          })}
+        <GroupesFiches liste={liste} items={items} colleges={colleges} onOuvrir={onOuvrir} />
+      )}
+    </div>
+  );
+}
+
+/* Fiches rangées par collège : un bloc repliable par collège, dans l'ordre des collèges,
+   les fiches triées par numéro d'item. */
+function GroupesFiches({ liste, items, colleges, onOuvrir }) {
+  const [fermes, setFermes] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("edngo-fiches-fermes") || "[]"); } catch (e) { return []; }
+  });
+  const basculer = (id) => setFermes((l) => {
+    const n = l.includes(id) ? l.filter((x) => x !== id) : [...l, id];
+    try { localStorage.setItem("edngo-fiches-fermes", JSON.stringify(n)); } catch (e) {}
+    return n;
+  });
+  const infos = liste.map((f) => {
+    const it = items.find((i) => i.id === f.itemId);
+    return { f, it, colId: (it ? it.collegeId : f.collegeId) || "aucun" };
+  });
+  const groupes = [...colleges.map((c) => ({ id: c.id, nom: c.nom, coul: pal(c.nom).fg })), { id: "aucun", nom: "Sans collège", coul: T.line }]
+    .map((g) => ({ ...g, l: infos.filter((x) => x.colId === g.id)
+      .sort((a, b) => ((a.it ? a.it.numero : 999) - (b.it ? b.it.numero : 999)) || a.f.titre.localeCompare(b.f.titre, "fr")) }))
+    .filter((g) => g.l.length);
+  const aller = (id) => { const el = document.getElementById("gf-" + id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  return (
+    <div>
+      {groupes.length > 1 && (
+        <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
+          {groupes.map((g) => (
+            <button key={g.id} onClick={() => aller(g.id)} className="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 text-xs"
+              style={{ borderRadius: 999, border: `1px solid ${T.line}`, background: T.card, color: T.ink, fontWeight: 600 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 99, background: g.coul }} />{g.nom}
+              <span className="num" style={{ color: T.ink2 }}>{g.l.length}</span>
+            </button>
+          ))}
         </div>
       )}
+      {groupes.map((g) => {
+        const ferme = fermes.includes(g.id);
+        return (
+          <section key={g.id} id={"gf-" + g.id} className="mb-3" style={{ scrollMarginTop: 72 }}>
+            <button onClick={() => basculer(g.id)} aria-expanded={!ferme} className="w-full flex items-center gap-2 px-1 py-2 text-left">
+              <span style={{ width: 4, height: 16, borderRadius: 99, background: g.coul }} />
+              <span className="flex-1 min-w-0 truncate" style={{ fontSize: 14, fontWeight: 700 }}>{g.nom}</span>
+              <span className="num text-xs" style={{ color: T.ink2 }}>{g.l.length} fiche{g.l.length > 1 ? "s" : ""}</span>
+              <span aria-hidden="true" style={{ color: T.ink2, transform: ferme ? "rotate(-90deg)" : "none", transition: "transform 150ms ease" }}>
+                <Ic n="chevron" s={15} c={T.ink2} />
+              </span>
+            </button>
+            {!ferme && (
+              <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+                {g.l.map(({ f, it }, k) => (
+                  <button key={f.id} onClick={() => onOuvrir(f.id)} className="w-full text-left flex items-center gap-3 px-4 py-3"
+                    style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                    <span className="num shrink-0 text-center text-xs" style={{ minWidth: 34, padding: "3px 0", borderRadius: 7,
+                      background: T.paper, color: it ? g.coul : T.ink2, fontWeight: 800 }}>{it ? it.numero : "–"}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm truncate" style={{ fontWeight: 600 }}>{f.titre}</span>
+                      <span className="block text-xs truncate" style={{ color: T.ink2 }}>
+                        {it ? it.titre : "Item non identifié"} · {dCourte(f.date)}
+                      </span>
+                    </span>
+                    <Ic n="chevron" s={16} c={T.ink2} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
