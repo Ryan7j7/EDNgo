@@ -10103,9 +10103,16 @@ Réponds UNIQUEMENT par un objet JSON valide, sans texte autour, sans bloc de co
 
 const CONSIGNES = {
   fiche: {
-    max: 7000,
+    max: 10000,
     system: `${REGLES_IA}
 Tu rédiges une fiche de révision sur une pathologie, assez détaillée pour l'EDN mais sans surcharge.
+Les 6 sections sont l'ossature classique à retenir : garde-les toujours.
+Mais ton but est que l'étudiant COMPRENNE ce cours, pas seulement qu'il l'apprenne. Tu as la liberté d'ajouter tout ce qui aide
+vraiment pour CE cours-là, dans "en_plus" : un exemple concret ou chiffré, un cas clinique type raconté en quelques lignes,
+un rappel d'anatomie ou de physiologie indispensable, une comparaison avec la maladie qu'on confond, un moyen mnémotechnique,
+les pièges classiques de l'EDN, une logique de raisonnement (« si… alors… parce que… »), une échelle ou un score expliqué.
+Choisis ce qui manque pour comprendre, sans remplissage : rien si la fiche se suffit, jusqu'à 4 blocs si le cours est difficile.
+Tu peux aussi dépasser 6 points dans une section si c'est nécessaire, et ajouter des schémas au-delà de ceux proposés.
 Format JSON exact :
 {
   "titre": "nom de la pathologie",
@@ -10120,6 +10127,12 @@ Format JSON exact :
     "prise_en_charge": [ ... urgence, traitement, surveillance ... ],
     "complications": [ ... ]
   },
+  "en_plus": [
+    { "titre": "titre libre (ex. « Comprendre avec un exemple », « Cas typique », « Piège EDN », « Ne pas confondre avec… », « Moyen mnémotechnique »)",
+      "apres": "clé de la section après laquelle placer ce bloc (physiopathologie, etiologies, clinique, examens, prise_en_charge, complications)",
+      "texte": "paragraphe court (3 à 6 phrases) pour un exemple, un cas ou une explication, ou chaîne vide",
+      "points": [ { "t": "point", "pourquoi": "" } ] }
+  ],
   "schemas": [
     { "type": "cascade", "section": "physiopathologie", "titre": "titre court", "etapes": ["4 à 6 étapes de 2 à 6 mots, dans l'ordre causal"] },
     { "type": "arbre", "section": "prise_en_charge", "titre": "titre court", "question": "critère de décision (ex. « ECG : sus-décalage ST ? »)",
@@ -10128,15 +10141,16 @@ Format JSON exact :
   ],
   "titre_en": "nom de la pathologie en anglais",
   "images": [
-    { "section": "examens", "imagerie": true, "recherche": "termes de recherche EN ANGLAIS pour Wikimedia Commons (ex. « inferior STEMI ECG »)", "legende": "ce que l'image montre, en français, une phrase" }
+    { "section": "examens", "imagerie": true, "recherche": "termes de recherche EN ANGLAIS (ex. « inferior STEMI ECG »)", "legende": "ce que l'image montre, en français, une phrase" }
   ],
   "videos": [
     { "section": "examens", "recherche": "termes EN ANGLAIS pour une vidéo Wikimedia Commons (ex. « echocardiography vegetation »)", "legende": "ce que la vidéo montre, en français" }
   ],
-  "youtube": "recherche en français pour trouver un bon cours vidéo sur YouTube (ex. « endocardite infectieuse cours EDN »)"
+  "youtube": "recherche en français pour trouver un bon cours vidéo sur YouTube (ex. « endocardite infectieuse cours EDN »)",
+  "radiopaedia": "nom de la pathologie en anglais tel qu'il figure sur Radiopaedia, ou chaîne vide si l'imagerie n'a pas de rôle"
 }
-3 à 6 points par section, chaque "t" en 20 mots maximum. Mets les mots essentiels entre **doubles astérisques**.
-"pourquoi" : une phrase de 15 mots maximum qui explique le mécanisme quand elle aide à comprendre, sinon "".
+3 à 6 points par section en général (plus si nécessaire), chaque "t" en 20 mots maximum. Mets les mots essentiels entre **doubles astérisques**.
+"pourquoi" : une phrase de 20 mots maximum qui explique le mécanisme quand elle aide à comprendre, sinon "".
 "schemas" : 3 à 6 schémas, l'étudiant retient surtout par l'image. Toujours une cascade de physiopathologie.
 Ajoute dès que c'est pertinent : un arbre de décision (diagnostic ou prise en charge, 2 à 4 branches), un ou deux tableaux
 (classification, critères diagnostiques, diagnostics différentiels, examens et résultats attendus, traitements et posologies, comparaison de formes cliniques ;
@@ -10146,7 +10160,8 @@ ECG, histologie, lésion dermatologique.
 OBLIGATOIRE : au moins 2 images d'IMAGERIE MÉDICALE typique de la pathologie (radiographie, scanner, IRM, échographie, ETT/ETO,
 angiographie, scintigraphie, endoscopie, ou ECG pour la cardiologie), avec "imagerie": true et "section": "examens".
 Choisis l'examen de référence de la pathologie et décris dans "legende" le signe à reconnaître (ex. « ETT : végétation sur la valve mitrale »).
-"recherche" en anglais, précis, 2 à 5 mots, comme on le taperait dans Wikimedia Commons (ex. « endocarditis vegetation echocardiography »).
+"recherche" en anglais, précis, 2 à 5 mots, avec l'examen et le signe (ex. « endocarditis vegetation echocardiography », « pneumothorax chest x-ray »).
+Pour l'imagerie, vise 3 à 4 images : l'aspect typique, un signe clé, et si utile une forme compliquée ou le diagnostic différentiel.
 "section" : la partie de la fiche où l'image est la plus utile.
 "videos" : 1 ou 2 vidéos utiles s'il en existe de classiques (échographie, endoscopie, examen clinique, geste) ; liste vide sinon.
 "youtube" : toujours rempli.`,
@@ -10218,25 +10233,33 @@ Format JSON exact :
 };
 
 /* Images libres de droits trouvées sur Wikimedia Commons pour une recherche. */
-async function imageCommons(recherche, video) {
-  const essai = await mediaCommons(recherche, video);
+async function imageCommons(recherche, video, imagerie) {
+  /* imagerie : d'abord les cas de Radiopaedia déposés sur Commons (licence libre) */
+  if (imagerie && !video) {
+    const rp = await mediaCommons(recherche + " radiopaedia", false, true);
+    if (rp) return rp;
+  }
+  const essai = await mediaCommons(recherche, video, imagerie);
   if (essai) return essai;
   /* relance plus large : les deux ou trois premiers mots */
   const mots = String(recherche || "").split(/\s+/).filter(Boolean);
-  if (mots.length > 3) return mediaCommons(mots.slice(0, 3).join(" "), video);
-  if (mots.length === 3) return mediaCommons(mots.slice(0, 2).join(" "), video);
+  if (mots.length > 3) return mediaCommons(mots.slice(0, 3).join(" "), video, imagerie);
+  if (mots.length === 3) return mediaCommons(mots.slice(0, 2).join(" "), video, imagerie);
   return null;
 }
-async function mediaCommons(recherche, video) {
+async function mediaCommons(recherche, video, imagerie) {
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const minuteur = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
   try {
     const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8"
-      + "&gsrsearch=" + encodeURIComponent(recherche + (video ? " filetype:video" : " filetype:bitmap|drawing"))
+      + "&gsrsearch=" + encodeURIComponent(recherche + (video ? " filetype:video" : imagerie ? " filetype:bitmap" : " filetype:bitmap|drawing"))
       + "&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=900";
     const r = await fetch(u, ctrl ? { signal: ctrl.signal } : undefined);
     const d = await r.json();
-    const pages = Object.values((d.query || {}).pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    const MODAL = /x-?ray|radiograph|\bct\b|tomograph|scanner|mri|irm|ultrasound|sonograph|echo|angiogra|ecg|ekg|endoscop|scintig|pet|radiopaedia|case \d/i;
+    const pages = Object.values((d.query || {}).pages || {})
+      .map((p) => ({ p, sc: (p.index || 0) - (imagerie && MODAL.test(p.title || "") ? 6 : 0) - (/radiopaedia/i.test(p.title || "") ? 2 : 0) }))
+      .sort((a, b) => a.sc - b.sc).map((x) => x.p);
     const net = (h) => String(h || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
     for (const p of pages) {
       const ii = (p.imageinfo || [])[0];
@@ -10245,16 +10268,18 @@ async function mediaCommons(recherche, video) {
       if (!bon) continue;
       const m = ii.extmetadata || {};
       const base = { page: ii.descriptionurl, licence: net((m.LicenseShortName || {}).value), auteur: net((m.Artist || {}).value) };
-      return video ? { ...base, video: ii.url, url: ii.thumburl || "" } : { ...base, url: ii.thumburl || ii.url };
+      if (imagerie && /logo|icon|diagram of|map of/i.test(p.title || "")) continue;
+      const radio = /radiopaedia/i.test((p.title || "") + " " + net((m.Credit || {}).value) + " " + net((m.ImageDescription || {}).value));
+      return video ? { ...base, video: ii.url, url: ii.thumburl || "" } : { ...base, url: ii.thumburl || ii.url, radio };
     }
   } catch (e) {} finally { if (minuteur) clearTimeout(minuteur); }
   return null;
 }
 async function ajouterImages(c) {
-  const demandes = (c.images || []).filter((x) => x && x.recherche).slice(0, 7);
+  const demandes = (c.images || []).filter((x) => x && x.recherche).slice(0, 9);
   const vids = (c.videos || []).filter((x) => x && x.recherche).slice(0, 2);
   const [trouvees, videos] = await Promise.all([
-    Promise.all(demandes.map(async (x) => { const im = await imageCommons(x.recherche); return im ? { ...x, ...im } : null; })),
+    Promise.all(demandes.map(async (x) => { const im = await imageCommons(x.recherche, false, !!x.imagerie); return im ? { ...x, ...im } : null; })),
     Promise.all(vids.map(async (x) => { const v = await imageCommons(x.recherche, true); return v ? { ...x, ...v } : null; })),
   ]);
   const vues = new Set();
@@ -10262,7 +10287,7 @@ async function ajouterImages(c) {
   /* l'imagerie est indispensable : si rien n'a été trouvé, recherche de secours */
   if (!images.some((x) => x.imagerie) && c.titre_en) {
     for (const ex of ["CT", "X-ray", "ultrasound", "MRI", "echocardiography"]) {
-      const im = await imageCommons(`${c.titre_en} ${ex}`);
+      const im = await imageCommons(`${c.titre_en} ${ex}`, false, true);
       if (im && !vues.has(im.url)) {
         images = [{ section: "examens", imagerie: true, legende: `Imagerie : ${c.titre || c.titre_en}`, ...im }, ...images];
         break;
@@ -10504,6 +10529,27 @@ const STYLE_FICHE = `
 `;
 
 /* Image réelle, avec sa source. */
+/* bloc libre ajouté par l'IA pour mieux comprendre : exemple, cas, piège… */
+function BlocPlus({ b }) {
+  return (
+    <section className="fi-sec fi-plus" style={{ "--c": "#4FC3D9", "--cp": "#0E7C92" }}>
+      <h3 className="fi-sec-t flex items-center gap-2 mb-2" style={{ fontSize: 15, fontWeight: 750 }}>
+        <span style={{ fontSize: 13 }}>✦</span>{b.titre || "Pour mieux comprendre"}
+      </h3>
+      {b.texte && <p className="fi-txt text-sm mb-2" style={{ lineHeight: 1.6 }}><Gras t={b.texte} /></p>}
+      {(b.points || []).map((x, j) => (
+        <div key={j} className="flex gap-2.5 mb-2 last:mb-0">
+          <span className="fi-puce shrink-0" style={{ width: 5, height: 5, borderRadius: 99, marginTop: 8 }} />
+          <span className="flex-1 min-w-0">
+            <span className="fi-txt block text-sm" style={{ lineHeight: 1.55 }}><Gras t={x.t || x} /></span>
+            {x.pourquoi && <span className="fi-pq block text-xs mt-0.5" style={{ lineHeight: 1.5, fontStyle: "italic" }}>→ {x.pourquoi}</span>}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function ImageFiche({ im }) {
   const [ok, setOk] = useState(true);
   if (!ok) return null;
@@ -10514,7 +10560,7 @@ function ImageFiche({ im }) {
       </a>
       <figcaption>
         <span className="fi-img-leg">{im.legende}</span>
-        <span className="fi-img-src">Wikimedia Commons{im.licence ? ` · ${im.licence}` : ""}{im.auteur ? ` · ${im.auteur}` : ""}</span>
+        <span className="fi-img-src">{im.radio ? "Radiopaedia via Wikimedia Commons" : "Wikimedia Commons"}{im.licence ? ` · ${im.licence}` : ""}{im.auteur ? ` · ${im.auteur}` : ""}</span>
       </figcaption>
     </figure>
   );
@@ -10601,6 +10647,7 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
   const [conf, setConf] = useState(false);
   const schemas = (c.schemas || []).filter((s) => s && (s.etapes || s.branches || s.lignes));
   const images = (c.images || []).filter((x) => x && x.url);
+  const enPlus = (c.en_plus || []).filter((b) => b && (b.texte || (b.points || []).length));
   const videos = (c.videos || []).filter((x) => x && x.video);
   const cles = SECTIONS_FICHE.map(([k]) => k);
   const pdf = () => {
@@ -10643,9 +10690,12 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
           const sch = schemas.filter((s) => s.section === k || (!cles.includes(s.section) && k === "physiopathologie"));
           const ims = images.filter((x) => x.section === k || (!cles.includes(x.section) && k === "clinique"));
           const vds = videos.filter((x) => x.section === k || (!cles.includes(x.section) && k === "examens"));
-          if (!l.length && !sch.length && !ims.length && !vds.length) return null;
+          const blocPlus = enPlus.filter((b) => b.apres === k || (!cles.includes(b.apres) && k === "complications"))
+            .map((b, j) => <BlocPlus key={"p" + j} b={b} />);
+          if (!l.length && !sch.length && !ims.length && !vds.length) return blocPlus.length ? <React.Fragment key={k}>{blocPlus}</React.Fragment> : null;
           return (
-            <section key={k} className="fi-sec" style={{ "--c": coul, "--cp": coulP }}>
+            <React.Fragment key={k}>
+            <section className="fi-sec" style={{ "--c": coul, "--cp": coulP }}>
               <h3 className="fi-sec-t flex items-center gap-2 mb-2" style={{ fontSize: 15, fontWeight: 750 }}>
                 <span className="fi-puce" style={{ width: 4, height: 16, borderRadius: 99 }} />{nom}
               </h3>
@@ -10664,6 +10714,8 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
               {ims.length > 0 && <div className="fi-imgs">{ims.map((x, j) => <ImageFiche key={j} im={x} />)}</div>}
               {vds.length > 0 && <div className="fi-imgs">{vds.map((x, j) => <VideoFiche key={j} v={x} />)}</div>}
             </section>
+            {blocPlus}
+            </React.Fragment>
           );
         })}
 
@@ -10674,6 +10726,16 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
             <span className="flex-1 min-w-0">
               <span className="block text-sm" style={{ fontWeight: 650 }}>Cours en vidéo sur YouTube</span>
               <span className="block text-xs truncate fi-meta">« {c.youtube} »</span>
+            </span>
+          </a>
+        )}
+        {c.radiopaedia && (
+          <a href={"https://radiopaedia.org/search?lang=us&scope=all&q=" + encodeURIComponent(c.radiopaedia)} target="_blank" rel="noopener noreferrer"
+            className="fi-yt flex items-center gap-3 mt-2 px-4 py-3" style={{ borderRadius: 12, textDecoration: "none" }}>
+            <span className="shrink-0 flex items-center justify-center" style={{ width: 34, height: 24, borderRadius: 7, background: "#1F6FB2", color: "#fff", fontSize: 12, fontWeight: 800 }}>R</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm" style={{ fontWeight: 650 }}>Cas d'imagerie sur Radiopaedia</span>
+              <span className="block text-xs truncate fi-meta">« {c.radiopaedia} »</span>
             </span>
           </a>
         )}
@@ -10731,7 +10793,7 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
   }, [aCreer && aCreer.n]);
 
   if (enCours) return <Chargement texte={etape === "images" ? "Recherche des images" : `Rédaction de la fiche « ${enCours} »`}
-    sous={etape === "images" ? "Wikimedia Commons, quelques secondes" : "Environ 30 secondes"} />;
+    sous={etape === "images" ? "Radiopaedia et Wikimedia Commons, quelques secondes" : "Environ 40 secondes"} />;
   if (fiche) return (
     <FicheVue fiche={fiche} items={items} colleges={colleges} onRetour={() => onOuvrir(null)} onOuvrirItem={onOuvrirItem}
       onSupprimer={() => { onMaj((l) => l.filter((x) => x.id !== fiche.id)); onOuvrir(null); }}

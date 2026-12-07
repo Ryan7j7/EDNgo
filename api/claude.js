@@ -159,7 +159,7 @@ module.exports = async function handler(req, res) {
      changer le format des fiches et des dossiers sans toucher à ce fichier. */
   const M = mode === "consignes"
     ? {
-        max: Math.min(Number((donnees || {}).max) || 4000, 8000),
+        max: Math.min(Number((donnees || {}).max) || 4000, 12000),
         system: String((donnees || {}).system || "").slice(0, 20000),
         user: (d) => String(d.message || "").slice(0, 150000),
       }
