@@ -13,7 +13,6 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script crossorigin src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
 <style>
   html, body, #root { height: 100%; }
   body { margin: 0; background: #18191C; color: #EAEBEE; -webkit-font-smoothing: antialiased;
@@ -25,7 +24,7 @@
 </style>
 </head>
 <body>
-<div id="root"><div id="ecran">Ouverture d'EDN Go...</div></div>
+<div id="root"><div id="ecran">Ouverture d'EDN Go…</div></div>
 <script>
 window.storage = {
   async get(k) { const v = localStorage.getItem(k); if (v === null) throw new Error("absent"); return { key: k, value: v }; },
@@ -483,8 +482,8 @@ const ONGLETS = [
   ["dossiers",  "Dossiers",  "❋", "Cas cliniques",      "#B47CE8", "#191129"],
   ["grille",    "Grille",    "▦", "Ma progression",     "#E4685D", "#221213"],
   ["colleges",  "Collèges",  "▤", "Les items",          "#4FC3D9", "#141517"],
-  ["cards",     "My Cards",  "✎", "Mes fiches",         "#8DD16A", "#111F0E"],
-  ["ai",        "My AI",     "✳", "Poser une question", "#7C9BF0", "#191A1D"],
+  ["cards",     "Mes cartes",  "✎", "Cartes manuscrites",  "#8DD16A", "#111F0E"],
+  ["ai",        "Assistant IA", "✳", "Poser une question", "#7C9BF0", "#191A1D"],
   ["stats",     "Statistiques", "◫", "Temps et volume", "#8DD16A", "#111F0E"],
   ["resultats", "Résultats", "◔", "Mes scores",         "#EFC94C", "#211D0C"],
   ["erreurs",   "Carnet d'erreurs", "!", "Mes erreurs et mes mémos", "#FF5A5A", "#2A0F12"],
@@ -2074,7 +2073,7 @@ function EditeurFiche({ f, onMaj, onSupprimer, onRetour, items, colleges, onOuvr
     <div>
       <div className="flex items-center gap-3 mb-4">
         {onRetour && (
-          <button onClick={onRetour} className="flex items-center justify-center shrink-0 doux"
+          <button aria-label="Fermer" onClick={onRetour} className="flex items-center justify-center shrink-0 doux"
             style={{ width: 36, height: 36, borderRadius: 999, background: T.card, border: `1px solid ${T.line}`, color: T.accent }}>←</button>
         )}
         <input value={f.titre} onChange={(e) => onMaj({ titre: e.target.value })} placeholder="Titre de la fiche"
@@ -2214,7 +2213,7 @@ function MyCards({ fiches, onMaj, items, colleges, onOuvrirItem }) {
   const vues = fiches.filter((x) => !filtre.trim() || (x.titre || "").toLowerCase().includes(filtre.toLowerCase()));
   return (
     <div>
-      <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>My Cards</h2>
+      <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>Mes cartes</h2>
       <p className="text-xs mb-5" style={{ color: T.ink2 }}>
         Tes fiches à toi, écrites ou dessinées, rattachées à un item ou à un collège.
       </p>
@@ -2659,7 +2658,7 @@ function ColonneRevisions({ items, colleges, jour, taches, onPoser, onOuvrirItem
       <div className="mb-2" style={{ background: ton.bg, borderRadius: 16, padding: "11px 12px",
         borderLeft: `5px solid ${ton.fg}`, opacity: barre ? 0.5 : 1, position: "relative" }}>
         {onReporter && (
-          <button onClick={onReporter} title="Mettre de côté"
+          <button aria-label="Fermer" onClick={onReporter} title="Mettre de côté"
             className="doux flex items-center justify-center"
             style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 999,
               color: T.ink2, fontSize: 13, background: "rgba(0,0,0,0.22)" }}>✕</button>
@@ -2872,7 +2871,7 @@ function GestionEcheances({ echeances, colleges, items, onMaj, onFermer }) {
           <>
             <div className="flex items-baseline justify-between mb-1">
               <span style={{ fontFamily: serif, fontSize: 22 }}>Mes échéances</span>
-              <button onClick={onFermer} className="text-sm px-2" style={{ color: T.ink2 }}>✕</button>
+              <button aria-label="Fermer" onClick={onFermer} className="text-sm px-2" style={{ color: T.ink2 }}>✕</button>
             </div>
             <p className="text-xs mb-4" style={{ color: T.ink2, lineHeight: 1.6 }}>
               La prochaine échéance décide des items proposés : un examen porte sur une matière,
@@ -4556,7 +4555,7 @@ function SessionDossier({ dossier, onNoter, onFin }) {
         </div>
         <Chrono depart={depart} />
         <span className="text-xs" style={{ color: T.ink2, fontWeight: 600 }}>{n + 1}/{dossier.questions.length}</span>
-        <button onClick={onFin} className="text-xs" style={{ color: T.ink2 }}>✕</button>
+        <button aria-label="Fermer" onClick={onFin} className="text-xs" style={{ color: T.ink2 }}>✕</button>
       </div>
 
       <button onClick={() => setVoirEnonce(!voirEnonce)} className="text-xs mb-3" style={{ color: T.accent, fontWeight: 600 }}>
@@ -5478,14 +5477,14 @@ ${faibles.length ? "Items sur lesquels l'étudiant est en difficulté : " + faib
   if (!cle || reglages) {
     return (
       <div>
-        <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>My AI</h2>
+        <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>Assistant IA</h2>
         <p className="text-xs mb-5" style={{ color: T.ink2, lineHeight: 1.7 }}>
           Pour qu'une IA réponde directement ici, il faut ta propre clé d'API Anthropic.
           Elle est enregistrée uniquement dans le stockage de ce navigateur : elle n'est pas dans le fichier
           du site, personne d'autre ne peut la lire, et je ne la vois pas.
         </p>
         <input value={cle} onChange={(e) => enregistrerCle(e.target.value)} type="password"
-          placeholder="sk-ant-..." className="w-full px-3 py-2.5 text-sm mb-3"
+          placeholder="sk-ant-…" className="w-full px-3 py-2.5 text-sm mb-3"
           style={{ borderRadius: 14, border: `1px solid ${T.line}` }} />
         <div className="flex gap-2 mb-6">
           <button onClick={() => setReglages(false)} disabled={!cle}
@@ -5514,7 +5513,7 @@ ${faibles.length ? "Items sur lesquels l'étudiant est en difficulté : " + faib
   return (
     <div>
       <div className="flex items-center gap-3 mb-4">
-        <h2 style={{ fontFamily: serif, fontSize: 24, flex: 1 }}>My AI</h2>
+        <h2 style={{ fontFamily: serif, fontSize: 24, flex: 1 }}>Assistant IA</h2>
         {messages.length > 0 && (
           <button onClick={() => setMessages([])} className="text-xs px-3 py-1.5"
             style={{ borderRadius: 999, border: `1px solid ${T.line}`, color: T.ink2 }}>Effacer</button>
@@ -6564,6 +6563,11 @@ function App() {
     }}>
       <style>{`
         *:focus-visible { outline: 2px solid ${T.accent}; outline-offset: 2px; }
+        h1, h2, h3 { text-wrap: balance; }
+        p { text-wrap: pretty; }
+        .num, table td, table th { font-variant-numeric: tabular-nums; }
+        .voile { overscroll-behavior: contain; }
+        html { -webkit-text-size-adjust: 100%; }
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
         button { touch-action: manipulation; }
         textarea, input { font-family: inherit; }
@@ -6991,7 +6995,7 @@ function Selecteur({ items, colleges, cartes, qcms, onLancer, onFermer }) {
             </span>
           </button>
         ))}
-        <button onClick={onFermer} className="text-sm px-2 shrink-0" style={{ color: T.ink2 }}>✕</button>
+        <button aria-label="Fermer" onClick={onFermer} className="text-sm px-2 shrink-0" style={{ color: T.ink2 }}>✕</button>
       </div>
 
       <div className="flex flex-wrap gap-1 mb-2">
@@ -7118,15 +7122,74 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
   const il7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
   const majSemaine = items.filter((i) => i.dateNiveau && i.dateNiveau > il7).length;
 
+  const tachesJour = taches.filter((t) => t.date === auj()).length;
+  const heure = new Date().getHours();
+  const salut = heure < 6 ? "Bonne nuit" : heure < 12 ? "Bonjour" : heure < 18 ? "Bon après-midi" : "Bonsoir";
+  const dateBrute = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const dateLongue = dateBrute.charAt(0).toUpperCase() + dateBrute.slice(1);
+  const nbDus = revision ? revision.du.length : 0;
+  const tuilesJour = [
+    { ic: "sparkle", titre: "Dossier progressif", sous: "Un cas clinique, noté façon EDN", fort: true, onClick: () => onVue("dossiers") },
+    { ic: "refresh", titre: "Révision du jour", sous: nbDus ? `${nbDus} exercice${nbDus > 1 ? "s" : ""} à revoir` : "Rien d'échu aujourd'hui",
+      badge: nbDus || null, onClick: onRevision, off: !revision || (!revision.du.length && !revision.neufs.length) },
+    { ic: "target", titre: "QCM et flashcards", sous: `${qcms.length} QCM · ${cartes.length} cartes`, onClick: () => setSelecteur(selecteur ? null : "qcm") },
+    { ic: "book", titre: "Créer une fiche", sous: "Une pathologie, une fiche IA", onClick: () => onVue("fichesia") },
+  ];
   return (
     <div>
+      {/* l'en-tête du jour et les quatre actions principales, avant tout le reste */}
+      <div className="flex items-end justify-between gap-3 mb-3 vue">
+        <div className="min-w-0">
+          <h1 style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{salut}</h1>
+          <p className="text-sm" style={{ color: T.ink2 }}>{dateLongue}</p>
+        </div>
+      </div>
+      <div className="grid gap-2.5 mb-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+        {tuilesJour.map((t) => (
+          <button key={t.titre} onClick={t.off ? undefined : t.onClick} aria-disabled={t.off || undefined}
+            className="text-left p-3.5 flex items-start gap-3 releve"
+            style={{ borderRadius: 16, minHeight: 76, opacity: t.off ? 0.55 : 1, cursor: t.off ? "default" : "pointer",
+              background: t.fort ? `linear-gradient(150deg, ${T.accent}, #3F7FD6)` : T.card,
+              border: `1px solid ${t.fort ? "transparent" : T.line}` }}>
+            <span className="shrink-0 flex items-center justify-center" aria-hidden="true"
+              style={{ width: 34, height: 34, borderRadius: 10, background: t.fort ? "rgba(255,255,255,0.18)" : T.paper, color: t.fort ? "#fff" : T.accent }}>
+              <Ic n={t.ic} s={18} />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="flex items-center gap-1.5" style={{ fontSize: 14.5, fontWeight: 650, color: t.fort ? "#fff" : T.ink }}>
+                {t.titre}
+                {t.badge && <span className="num text-xs px-1.5" style={{ borderRadius: 99, background: T.bas, color: "#fff", fontWeight: 800 }}>{t.badge}</span>}
+              </span>
+              <span className="block text-xs mt-0.5" style={{ color: t.fort ? "rgba(255,255,255,0.82)" : T.ink2, lineHeight: 1.4 }}>{t.sous}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {selecteur && (
+        <Selecteur items={items} colleges={colleges} cartes={cartes} qcms={qcms}
+          onLancer={(p) => { setSelecteur(null); onLancerPaquet(p); }} onFermer={() => setSelecteur(null)} />
+      )}
+
       {/* La journée et l'échéance côte à côte : tout se voit sans défiler. */}
       <div className="grid gap-3 mb-4 md:grid-cols-5" style={{ alignItems: "start" }}>
         <div className="md:col-span-3">
+          {tachesJour === 0 ? (
+            <div className="ombre p-4 flex items-center gap-3" style={{ background: T.card, borderRadius: 16 }}>
+              <span className="shrink-0 flex items-center justify-center" aria-hidden="true"
+                style={{ width: 40, height: 40, borderRadius: 12, background: T.paper, color: T.accent }}><Ic n="calendar" s={20} /></span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm" style={{ fontWeight: 650 }}>Rien de prévu aujourd'hui</span>
+                <span className="block text-xs mt-0.5" style={{ color: T.ink2 }}>Pose quelques créneaux de révision pour garder le rythme.</span>
+              </span>
+              <button onClick={onPlanning} className="shrink-0 px-3.5 py-2 text-xs"
+                style={{ borderRadius: 10, fontWeight: 700, background: T.accentPale, color: T.accent }}>Planifier</button>
+            </div>
+          ) : (
           <Planning seulGrille taches={taches} onMaj={onTaches} items={items} colleges={colleges}
             onOuvrirItem={onOuvrirItem} onComprendre={onComprendre} onNote={onNoteItem}
             notesJour={notesJour} onNoteJour={onNoteJour} repousses={repousses} onReporter={onReporter}
             echeances={echeances} onEcheances={onEcheances} erreurs={erreurs} />
+          )}
         </div>
         <div className="md:col-span-2">
       {/* La prochaine échéance, en grand. Les rappels sont dans la cloche. */}
@@ -7223,29 +7286,7 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         </div>
       </div>
 
-      {/* actions */}
-      <div className="flex gap-3 mb-4">
-        <button onClick={() => setSelecteur(selecteur ? null : "qcm")} className="flex-1 p-4 text-left doux"
-          style={{ background: selecteur ? T.accentPale : T.accent, borderRadius: 16,
-            border: `1px solid ${selecteur ? T.accent : "transparent"}` }}>
-          <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 700, color: selecteur ? T.accent : "#fff" }}>
-            QCM et flashcards
-          </div>
-          <div className="text-xs mt-1" style={{ color: selecteur ? T.accent : "#CFE6F8" }}>
-            {qcms.length} QCM · {cartes.length} cartes · je choisis mes items
-          </div>
-        </button>
-        <button onClick={onGrille} className="flex-1 p-4 text-left doux"
-          style={{ background: T.card, borderRadius: 16, border: `1px solid ${T.line}` }}>
-          <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 600 }}>La grille</div>
-          <div className="text-xs mt-1" style={{ color: T.ink2 }}>Colorer, planifier</div>
-        </button>
-      </div>
 
-      {selecteur && (
-        <Selecteur items={items} colleges={colleges} cartes={cartes} qcms={qcms}
-          onLancer={(p) => { setSelecteur(null); onLancerPaquet(p); }} onFermer={() => setSelecteur(null)} />
-      )}
 
       
       {rattrapage && rattrapage.dispo && (
@@ -7267,20 +7308,6 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         </button>
       )}
 
-      {revision && (revision.du.length > 0 || revision.neufs.length > 0) && (
-        <button onClick={onRevision} className="w-full text-left p-4 mb-3 mt-5 doux"
-          style={{ background: revision.du.length ? T.accent : T.card, borderRadius: 16,
-            border: `1px solid ${revision.du.length ? T.accent : T.line}` }}>
-          <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 600, color: revision.du.length ? "#fff" : T.ink }}>
-            Révision du jour
-          </div>
-          <div className="text-xs mt-1" style={{ color: revision.du.length ? "#CFE6F8" : T.ink2 }}>
-            {revision.du.length
-              ? `${revision.du.length} exercice(s) à revoir maintenant`
-              : `Rien d'échu · ${revision.neufs.length} exercice(s) jamais vus`}
-          </div>
-        </button>
-      )}
 
       {place && place.total > 0 && (place.utilise / place.total > 0.6 || poidsAffiche) && (
         <div className="mb-3" style={{ background: T.card, borderRadius: 14, padding: "13px 15px" }}>
@@ -7315,12 +7342,14 @@ function Accueil({ items, colleges, cartes, qcms, taches, onTaches, onPlanning, 
         </>
       )}
 
-      <div className="flex gap-2 mt-6">
+      <p className="text-xs mt-6 mb-2" style={{ color: T.ink2, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>Sauvegarde et données</p>
+      <p className="text-xs mb-2.5" style={{ color: T.ink2, lineHeight: 1.5 }}>Tes données restent sur cet appareil. Exporte-les pour les garder en sécurité ou les passer sur un autre appareil.</p>
+      <div className="flex flex-wrap gap-2">
         <button onClick={onExporter} className="px-3 py-2 rounded-lg text-xs"
-          style={{ border: `1px solid ${T.line}`, background: T.card }}>Exporter</button>
+          style={{ border: `1px solid ${T.line}`, background: T.card }}>Exporter une sauvegarde</button>
         <label className="px-3 py-2 rounded-lg text-xs cursor-pointer"
           style={{ border: `1px solid ${T.line}`, background: T.card }}>
-          Importer<input type="file" accept=".json" onChange={onImporter} className="hidden" />
+          Restaurer une sauvegarde<input type="file" accept=".json" onChange={onImporter} className="hidden" />
         </label>
         <label className="px-3 py-2 rounded-lg text-xs cursor-pointer"
           style={{ border: `1px solid ${sources ? "#35B48C55" : T.line}`, background: T.card, color: sources ? "#6FD6B4" : T.ink }}>
@@ -7712,7 +7741,7 @@ function Panneau({ item, colleges, scores, planifie, onPoser, onNote, onOuvrir, 
             fontSize: 17, fontWeight: 700 }}>
           {item.note && !note ? "✎" : "+"}
         </button>
-        <button onClick={onFermer} className="text-sm px-1 shrink-0" style={{ color: T.ink2 }}>✕</button>
+        <button aria-label="Fermer" onClick={onFermer} className="text-sm px-1 shrink-0" style={{ color: T.ink2 }}>✕</button>
       </div>
 
       {note ? (
@@ -8744,7 +8773,7 @@ ${dejaVus.length ? "Ne reprends aucun de ces énoncés déjà présents :\n- " +
             pas dans le fichier du site, et je ne la vois pas. Chaque génération coûte une fraction de centime.
           </p>
           <input type="password" value={cle} onChange={(e) => { setCle(e.target.value); ecritCle(e.target.value); }}
-            placeholder="sk-ant-..." className="w-full px-3 py-2 text-sm mb-2"
+            placeholder="sk-ant-…" className="w-full px-3 py-2 text-sm mb-2"
             style={{ borderRadius: 12, border: `1px solid ${T.line}` }} />
           <button onClick={() => setReglages(false)} className="text-xs" style={{ color: T.accent, fontWeight: 600 }}>Fermer</button>
         </div>
@@ -9384,7 +9413,7 @@ function Qroc({ q, n, total, onNoter, onSuivant, onQuitter }) {
           <div className="doux h-1.5 rounded-full" style={{ width: ((n + (montre ? 1 : 0)) / total) * 100 + "%", background: T.accent }} />
         </div>
         <span className="text-xs" style={{ color: T.ink2, fontWeight: 600 }}>{n + 1}/{total}</span>
-        <button onClick={onQuitter} className="text-xs" style={{ color: T.ink2 }}>✕</button>
+        <button aria-label="Fermer" onClick={onQuitter} className="text-xs" style={{ color: T.ink2 }}>✕</button>
       </div>
 
       <p className="mb-1" style={{ fontSize: 16, lineHeight: 1.55, fontWeight: 500 }}>{q.enonce}</p>
@@ -9577,7 +9606,7 @@ function RevueSeance({ seance, onFermer, onErreurQcm, dejaMises = [] }) {
   return (
     <div>
       <div className="flex items-center gap-3 mb-4">
-        <button onClick={onFermer} className="flex items-center justify-center doux shrink-0"
+        <button aria-label="Fermer" onClick={onFermer} className="flex items-center justify-center doux shrink-0"
           style={{ width: 34, height: 34, borderRadius: 999, border: `1px solid ${T.line}`, color: T.accent }}>←</button>
         <span className="flex-1">
           <span className="block text-sm" style={{ fontWeight: 600 }}>Séance du {dCourte(seance.date)}</span>
@@ -10828,9 +10857,19 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
         {q.trim() ? `${liste.length} fiche${liste.length > 1 ? "s" : ""} correspondante${liste.length > 1 ? "s" : ""}` : `Mes fiches · ${fiches.length}`}
       </p>
       {liste.length === 0 ? (
-        <p className="text-sm py-4" style={{ color: T.ink2 }}>
-          {q.trim() ? "Aucune fiche enregistrée : appuie sur Créer." : "Aucune fiche pour l'instant."}
-        </p>
+        q.trim() ? (
+          <p className="text-sm py-4" style={{ color: T.ink2 }}>Aucune fiche enregistrée : appuie sur Créer.</p>
+        ) : (
+          <div className="py-3">
+            <p className="text-sm mb-3" style={{ color: T.ink2 }}>Aucune fiche pour l'instant. Pour commencer, essaie :</p>
+            <div className="flex flex-wrap gap-2">
+              {["Prééclampsie", "Grossesse extra-utérine", "Syndrome coronarien aigu", "Insuffisance cardiaque", "Pneumopathie aiguë communautaire", "Otite moyenne aiguë"].map((x) => (
+                <button key={x} onClick={() => generer(x)} className="px-3 py-2 text-xs"
+                  style={{ borderRadius: 999, border: `1px solid ${T.line}`, background: T.card, color: T.ink, fontWeight: 550 }}>{x}</button>
+              ))}
+            </div>
+          </div>
+        )
       ) : (
         <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
           {liste.map((f, k) => {
@@ -12363,7 +12402,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
             )}
             {envoi === "sanscle" && (
               <p className="text-xs mt-2 vue" style={{ color: T.bas, fontWeight: 600 }}>
-                Renseigne ta clé API dans l'onglet My AI pour utiliser cette fonction.
+                Renseigne ta clé API dans l'onglet Assistant IA pour utiliser cette fonction.
               </p>
             )}
             {envoi && !String(envoi).startsWith("cartes:") && envoi !== "sanscle" && (
@@ -12583,7 +12622,7 @@ function Session({ paquet, onNoter, onFin, items }) {
         </div>
         <Chrono depart={depart} />
         <span className="text-xs" style={{ color: T.ink2, fontWeight: 600 }}>{n + 1}/{paquet.length} · {score}</span>
-        <button onClick={onFin} className="text-xs" style={{ color: T.ink2 }}>✕</button>
+        <button aria-label="Fermer" onClick={onFin} className="text-xs" style={{ color: T.ink2 }}>✕</button>
       </div>
       <p className="text-xs mb-3" style={{ color: T.ink2 }}>{it ? `Item ${it.numero} — ${it.titre}` : ""}</p>
 
@@ -12652,21 +12691,50 @@ setTimeout(function () { conteneur.dataset.monte = "1"; }, 0);
       + '</div></div>';
   }
 
+  /* Empreinte du code source : si app.js (précompilé) correspond, on l'utilise ;
+     sinon on recompile ici avec Babel, téléchargé seulement dans ce cas. */
+  function empreinte(t) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+  function charger(url, ok, ko) {
+    var s = document.createElement("script");
+    s.src = url; s.onload = ok; s.onerror = ko; document.head.appendChild(s);
+  }
+  function compilerIci(src) {
+    var lancer = function () {
+      var code;
+      try {
+        code = Babel.transform(src, { presets: ["react"] }).code;
+      } catch (e) {
+        return montrer("Erreur de syntaxe dans le code.", e.message, e.loc ? e.loc.line : null);
+      }
+      try {
+        window.__demarrage = true;
+        (0, eval)(code);
+      } catch (e) {
+        var msg = (e && (e.name ? e.name + " : " : "") + (e.message || "")) || String(e);
+        return montrer("EDN Go n'a pas pu demarrer.", msg + "\n\n" + ((e && e.stack) || ""), null);
+      }
+    };
+    if (window.Babel) return lancer();
+    charger("https://unpkg.com/@babel/standalone@7/babel.min.js", lancer, function () {
+      montrer("Les composants de la page n'ont pas pu etre telecharges.", "Verifie ta connexion internet, puis recharge la page.");
+    });
+  }
   function demarrer() {
     var src = document.getElementById("source-jsx").textContent;
-    var code;
-    try {
-      code = Babel.transform(src, { presets: ["react"] }).code;
-    } catch (e) {
-      return montrer("Erreur de syntaxe dans le code.", e.message, e.loc ? e.loc.line : null);
-    }
-    try {
-      window.__demarrage = true;
-      (0, eval)(code);
-    } catch (e) {
-      var msg = (e && (e.name ? e.name + " : " : "") + (e.message || "")) || String(e);
-      return montrer("EDN Go n'a pas pu demarrer.", msg + "\n\n" + ((e && e.stack) || ""), null);
-    }
+    var h = empreinte(src);
+    window.__demarrage = true;
+    charger("app.js?v=" + h, function () {
+      if (window.__EDN_EMPREINTE !== h || typeof window.__EDN_APP !== "function") return compilerIci(src);
+      try { window.__EDN_APP(); }
+      catch (e) {
+        var msg = (e && (e.name ? e.name + " : " : "") + (e.message || "")) || String(e);
+        montrer("EDN Go n'a pas pu demarrer.", msg + "\n\n" + ((e && e.stack) || ""), null);
+      }
+    }, function () { compilerIci(src); });
   }
 
   /* Babel, React et Tailwind viennent d'internet : on attend qu'ils soient la */
@@ -12680,11 +12748,11 @@ setTimeout(function () { conteneur.dataset.monte = "1"; }, 0);
 
   var essais = 0;
   (function attendre() {
-    if (window.Babel && window.React && window.ReactDOM) return demarrer();
+    if (window.React && window.ReactDOM) return demarrer();
     if (++essais > 150) {
       return montrer("Les composants de la page n'ont pas pu etre telecharges.",
         "Verifie ta connexion internet, puis recharge la page.\n\n"
-        + "Manquant : " + [!window.React && "React", !window.ReactDOM && "ReactDOM", !window.Babel && "Babel"]
+        + "Manquant : " + [!window.React && "React", !window.ReactDOM && "ReactDOM"]
           .filter(Boolean).join(", "));
     }
     setTimeout(attendre, 100);
