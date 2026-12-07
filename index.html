@@ -4,7 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>EDN Go</title>
-<meta name="theme-color" content="#18191C" />
+<meta name="theme-color" content="#0E1013" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="EDN Go" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230E1A29'/><circle cx='11' cy='11' r='3.6' fill='%2354A9EA'/><circle cx='21' cy='11' r='3.6' fill='%23EAAE43'/><circle cx='11' cy='21' r='3.6' fill='%23E4685D'/><circle cx='21' cy='21' r='3.6' fill='%2335B48C'/></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,6 +36,10 @@ window.storage = {
   async get(k) { const v = localStorage.getItem(k); if (v === null) throw new Error("absent"); return { key: k, value: v }; },
   async set(k, v) { localStorage.setItem(k, v); return { key: k, value: v }; },
 };
+/* hors ligne : le service worker garde une copie de l'app */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
+}
 window.addEventListener("error", function (e) {
   var r = document.getElementById("root");
   if (r && !r.dataset.ok) {
@@ -525,14 +535,14 @@ function Ic({ n, s = 20, c = "currentColor", w = 1.8 }) {
 const ICONE_ONGLET = { accueil: "home", todo: "calendar", exercice: "target", dossiers: "folder", grille: "grid",
   colleges: "list", cours: "book", cards: "cards", ai: "sparkle", stats: "chart", horloge: "clock",
   resultats: "award", erreurs: "alert", fichesia: "book", sessions: "clock" };
-/* barre du bas : les quatre écrans de tous les jours, le reste derrière « Plus » */
-const BARRE = [["accueil", "Accueil"], ["todo", "Planning"], ["grille", "Grille"], ["exercice", "Exercices"]];
+/* barre du bas : les cinq écrans de tous les jours, le reste derrière « Plus » */
+const BARRE = [["accueil", "Accueil"], ["todo", "Planning"], ["grille", "Grille"], ["exercice", "Exercices"], ["fichesia", "Fiches"]];
 /* « Exercices » regroupe l'entraînement, les dossiers et les résultats */
 const SOUS_EXERCICES = [["exercice", "S'entraîner"], ["dossiers", "Dossiers"], ["sessions", "Sessions"], ["resultats", "Résultats"]];
 const ongletBarre = (v) => (SOUS_EXERCICES.some(([x]) => x === v) ? "exercice" : v);
 const GROUPES_PLUS = [
-  ["Apprendre", ["fichesia", "colleges", "cards"]],
-  ["Progresser", ["erreurs", "ai", "stats"]],
+  ["Réviser", ["colleges", "erreurs", "cards"]],
+  ["Outils", ["ai", "stats"]],
 ];
 
 const teinteOnglet = (v) => {
@@ -6740,9 +6750,7 @@ function App() {
               const col = colleges.find((c) => c.id === x.collegeId);
               const deja = qcms.filter((c) => c.itemId === x.id).slice(-25).map((c) => c.enonce).join(" | ").slice(0, 3000);
               const r = await appelIA("qcm", { item: `${x.numero}. ${x.titre}`, college: col ? col.nom : "", numero: x.numero, requete: x.titre, deja });
-              const nv = (r.qcms || []).filter((c) => c && c.enonce && (c.props || []).length >= 4)
-                .map((c) => ({ id: uid(), itemId: x.id, ia: true, enonce: c.enonce, explication: c.explication || "",
-                  props: c.props.slice(0, 5).map((p) => ({ txt: String(p.t || p.txt || ""), vrai: !!p.vrai })) }));
+              const nv = qcmsDepuisIA(r, x.id);
               if (!nv.length) throw new Error("Aucun QCM lisible, réessaie.");
               setQcms((l) => [...l, ...nv]);
               return nv.length;
@@ -6883,6 +6891,22 @@ function App() {
         ) : vue === "fichesia" ? (
           <FichesIA fiches={fichesIA} onMaj={setFichesIA} items={items} colleges={colleges}
             ouverte={ficheOuverte} onOuvrir={setFicheOuverte}
+            onTester={async (f) => {
+              let it = items.find((i) => i.id === f.itemId);
+              if (!it) it = devinerRangement(f.titre, items, colleges).items[0];
+              if (!it) throw new Error("Cette fiche n'est rattachée à aucun item : régénère-la en précisant la pathologie.");
+              const col = colleges.find((c) => c.id === it.collegeId);
+              const c = f.contenu || {};
+              const resume = [...(c.a_retenir || []), ...Object.values(c.sections || {}).flat().map((x) => (x && x.t) || x)]
+                .join(" ; ").replace(/\*\*/g, "").slice(0, 4000);
+              const deja = qcms.filter((q) => q.itemId === it.id).slice(-25).map((q) => q.enonce).join(" | ").slice(0, 3000);
+              const r = await appelIA("qcm", { item: `${it.numero}. ${it.titre}`, college: col ? col.nom : "", numero: it.numero,
+                requete: `${c.titre || f.titre} ${it.titre}`, deja, pathologie: c.titre || f.titre, resume });
+              const nv = qcmsDepuisIA(r, it.id);
+              if (!nv.length) throw new Error("Aucun QCM lisible, réessaie.");
+              setQcms((l) => [...l, ...nv]);
+              setSession(nv.map((q) => ({ ...q, genre: "qcm" })));
+            }}
             aCreer={ficheACreer} onCree={() => setFicheACreer(null)}
             onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); if (!it) return; setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
         ) : vue === "dossiers" ? (
@@ -10231,7 +10255,7 @@ Format JSON exact :
     message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.faiblesses ? `\nPoints faibles de l'étudiant sur cet item, à travailler en priorité : ${d.faiblesses}` : ""}${d.consigne ? `\nDemande particulière : ${d.consigne}` : ""}`,
   },
   qcm: {
-    max: 6000,
+    max: 9000,
     system: `${REGLES_IA}
 Tu rédiges des QCM type EDN (questions à réponses multiples) sur un item.
 8 QCM. Chacun : un énoncé (court cas clinique ou question directe), exactement 5 propositions, de 1 à 4 justes.
@@ -10240,10 +10264,34 @@ Propositions fausses plausibles, pièges classiques de l'EDN ; pas de « toutes 
 Format JSON exact :
 {
   "qcms": [
-    { "enonce": "énoncé", "props": [ { "t": "proposition", "vrai": true } ], "explication": "2 phrases : pourquoi les justes sont justes, et le piège principal" }
+    { "enonce": "énoncé", "props": [ { "t": "proposition", "vrai": true, "pourquoi": "une phrase : pourquoi elle est juste ou fausse" } ], "explication": "2 phrases : la notion à retenir et le piège principal" }
   ]
 }`,
-    message: (d) => `Item : ${d.item}\nCollège : ${d.college}${d.deja ? `\nÉvite ces énoncés déjà présents : ${d.deja}` : ""}`,
+    message: (d) => `Item : ${d.item}\nCollège : ${d.college}`
+      + (d.pathologie ? `\nPathologie travaillée : ${d.pathologie}. Les QCM portent d'abord sur elle, fidèles au référentiel du collège.`
+        + ` Tu peux aborder des notions de l'item qui dépassent la fiche quand elles sont nécessaires pour avoir compris l'item.`
+        + (d.resume ? `\nContenu de la fiche de l'étudiant : ${d.resume}` : "") : "")
+      + (d.deja ? `\nÉvite ces énoncés déjà présents : ${d.deja}` : ""),
+  },
+  section: {
+    max: 4000,
+    system: `${REGLES_IA}
+Tu réécris UNE section d'une fiche de révision EDN, sans toucher au reste de la fiche.
+Corrige toute erreur (chiffres, seuils, posologies, conduites à tenir) selon le référentiel du collège et les recommandations en vigueur.
+Si l'étudiant signale un problème, traite-le en priorité. S'il se trompe, garde le contenu correct et dis-le dans "note".
+Même style que la fiche : 3 à 8 points courts (20 mots maximum chacun), mots essentiels entre **doubles astérisques**,
+"pourquoi" = le mécanisme en une phrase de 20 mots maximum quand il aide à comprendre, sinon "".
+Format JSON exact :
+{
+  "points": [ { "t": "point", "pourquoi": "" } ],
+  "schemas": [ uniquement si un schéma aide vraiment, sinon liste vide. Formats possibles :
+    { "type": "cascade", "titre": "titre court", "etapes": ["4 à 6 étapes courtes"] }
+    { "type": "arbre", "titre": "titre court", "question": "critère de décision", "branches": [ { "si": "réponse courte", "alors": ["2 à 4 actions"] } ] }
+    { "type": "tableau", "titre": "titre court", "colonnes": ["2 à 4 en-têtes"], "lignes": [["cellules courtes"]] } ],
+  "note": "une phrase : ce que tu as changé et pourquoi"
+}`,
+    message: (d) => `Pathologie : ${d.pathologie}\nSection à refaire : ${d.nomSection}\nContenu actuel : ${d.actuel}`
+      + (d.remarque ? `\nProblème signalé par l'étudiant : ${d.remarque}` : ""),
   },
   correction: {
     max: 3000,
@@ -10382,7 +10430,12 @@ function extraitSource(numero, requete, collegeNom, budget) {
     return `=== ${x.l} ===\n${txt.trim()}`;
   }).join("\n\n");
 }
-const BUDGET_SOURCE = { fiche: 45000, dossier: 40000, qcm: 40000, correction: 15000 };
+const BUDGET_SOURCE = { fiche: 45000, dossier: 40000, qcm: 40000, correction: 15000, section: 25000 };
+
+/* QCM renvoyés par l'IA → format de la banque (5 propositions, explication par proposition) */
+const qcmsDepuisIA = (r, itemId) => (r.qcms || []).filter((c) => c && c.enonce && (c.props || []).length >= 4)
+  .map((c) => ({ id: uid(), itemId, ia: true, enonce: c.enonce, explication: c.explication || "",
+    props: c.props.slice(0, 5).map((p) => ({ txt: String(p.t || p.txt || ""), vrai: !!p.vrai, pourquoi: String(p.pourquoi || "") })) }));
 
 async function appelServeur(mode, donnees) {
   let r;
@@ -10523,7 +10576,17 @@ const STYLE_FICHE = `
   .fi-img-leg { display: block; font-size: 12.5px; color: #ECEEF1; line-height: 1.4; }
   .fi-img-src { display: block; font-size: 10.5px; color: #9097A1; margin-top: 3px; }
   .fi-yt { background: #0E1013; border: 1px solid #272B32; color: #ECEEF1; }
+  .fi-lot { position: fixed; left: -10000px; top: 0; width: 760px; }
+  .fi-couv { padding: 40px 8px; }
+  .fi-couv-sur { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #57606A; }
+  .fi-couv-t { font-size: 34px; font-weight: 700; color: #111; margin: 8px 0 4px; letter-spacing: -0.02em; }
+  .fi-couv-n { font-size: 14px; color: #57606A; margin-bottom: 24px; }
+  .fi-couv-l { font-size: 14px; color: #24292F; line-height: 1.9; padding-left: 20px; list-style: decimal; }
   @media print {
+    .fi-lot { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+    .fi-lot, .fi-lot * { visibility: visible !important; }
+    .fi-lot .fi { position: static !important; break-before: page; }
+    .fi-lot .fi-actions { display: none !important; }
     @page { margin: 12mm; }
     :root { color-scheme: light !important; }
     html, body, #root { background: #fff !important; }
@@ -10579,13 +10642,13 @@ function BlocPlus({ b }) {
   );
 }
 
-function ImageFiche({ im }) {
+function ImageFiche({ im, eager }) {
   const [ok, setOk] = useState(true);
   if (!ok) return null;
   return (
     <figure className="fi-img">
       <a href={im.page} target="_blank" rel="noopener noreferrer" className="fi-img-cadre">
-        <img src={im.url} alt={im.legende || ""} loading="lazy" onError={() => setOk(false)} />
+        <img src={im.url} alt={im.legende || ""} loading={eager ? "eager" : "lazy"} onError={() => setOk(false)} />
       </a>
       <figcaption>
         <span className="fi-img-leg">{im.legende}</span>
@@ -10669,7 +10732,20 @@ function SchemaFiche({ s }) {
   );
 }
 
-function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, onOuvrirItem }) {
+function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, onOuvrirItem, onTester, onCorrigerSection, lot }) {
+  const [test, setTest] = useState(null);
+  const [corr, setCorr] = useState(null); /* { k, texte, etat, note } */
+  const tester = async () => {
+    if (!onTester || test === "cours") return;
+    setTest("cours");
+    try { await onTester(); setTest(null); } catch (e) { setTest("err:" + (e.message || e)); }
+  };
+  const lancerCorrection = async () => {
+    const { k, texte } = corr;
+    setCorr({ ...corr, etat: "cours" });
+    try { const note = await onCorrigerSection(k, texte.trim()); setCorr({ k, texte: "", etat: "ok", note }); }
+    catch (e) { setCorr({ ...corr, etat: "err", note: e.message || String(e) }); }
+  };
   const c = fiche.contenu || {};
   const it = items.find((i) => i.id === fiche.itemId);
   const col = colleges.find((x) => x.id === (it ? it.collegeId : fiche.collegeId));
@@ -10691,11 +10767,25 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
         <button onClick={onRetour} className="flex items-center gap-1 text-sm flex-1" style={{ color: T.ink2 }}>
           <Ic n="back" s={16} /> Mes fiches
         </button>
+        {onTester && (
+          <button onClick={tester} className="flex items-center gap-1.5 px-3.5 py-2 text-xs"
+            style={{ borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 700, opacity: test === "cours" ? 0.7 : 1 }}>
+            <Ic n="target" s={15} /> {test === "cours" ? "Préparation des QCM…" : "Me tester · 8 QCM"}
+          </button>
+        )}
         <button onClick={pdf} className="flex items-center gap-1.5 px-3.5 py-2 text-xs"
-          style={{ borderRadius: 10, background: T.accent, color: "#fff", fontWeight: 700 }}>
-          <Ic n="download" s={15} /> Enregistrer en PDF
+          style={{ borderRadius: 10, border: `1px solid ${T.line}`, color: T.ink, fontWeight: 700 }}>
+          <Ic n="download" s={15} /> PDF
         </button>
       </div>
+      {test && test.startsWith("err:") && (
+        <p className="fi-actions text-xs mb-3" role="alert" style={{ color: T.bas }}>{test.slice(4)}</p>
+      )}
+      {test === "cours" && (
+        <p className="fi-actions text-xs mb-3" aria-live="polite" style={{ color: T.ink2 }}>
+          QCM fidèles au collège, avec l'explication de chaque proposition. Environ 40 secondes.
+        </p>
+      )}
 
       <article className="fi">
         <h2 className="fi-titre">{c.titre || fiche.titre}</h2>
@@ -10726,8 +10816,38 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
             <React.Fragment key={k}>
             <section className="fi-sec" style={{ "--c": coul, "--cp": coulP }}>
               <h3 className="fi-sec-t flex items-center gap-2 mb-2" style={{ fontSize: 15, fontWeight: 750 }}>
-                <span className="fi-puce" style={{ width: 4, height: 16, borderRadius: 99 }} />{nom}
+                <span className="fi-puce" style={{ width: 4, height: 16, borderRadius: 99 }} /><span className="flex-1">{nom}</span>
+                {onCorrigerSection && !lot && l.length > 0 && (
+                  <button onClick={() => setCorr(corr && corr.k === k && corr.etat !== "ok" ? null : { k, texte: "", etat: null })}
+                    className="fi-actions shrink-0 px-2.5 py-1 text-xs" style={{ borderRadius: 8, border: `1px solid ${T.line}`, color: T.ink2, fontWeight: 600 }}>
+                    Corriger
+                  </button>
+                )}
               </h3>
+              {corr && corr.k === k && (
+                <div className="fi-actions mb-3 p-3" style={{ borderRadius: 12, background: T.paper, border: `1px solid ${T.line}` }}>
+                  {corr.etat === "ok" ? (
+                    <p className="text-xs" aria-live="polite" style={{ color: "#6FD6B4", lineHeight: 1.5 }}>✓ Section mise à jour{corr.note ? ` : ${corr.note}` : "."}</p>
+                  ) : (
+                    <>
+                      <label className="block text-xs mb-1.5" style={{ color: T.ink2 }} htmlFor={"corr-" + k}>
+                        Ce qui ne va pas (facultatif) : un seuil faux, une notion qui manque, un point pas clair…
+                      </label>
+                      <textarea id={"corr-" + k} value={corr.texte} onChange={(e) => setCorr({ ...corr, texte: e.target.value })} rows={2}
+                        placeholder="Ex. le seuil de protéinurie est faux…" className="w-full px-3 py-2 text-sm mb-2"
+                        style={{ borderRadius: 10, border: `1px solid ${T.line}`, background: T.card, color: T.ink }} />
+                      {corr.etat === "err" && <p className="text-xs mb-2" role="alert" style={{ color: T.bas }}>{corr.note}</p>}
+                      <div className="flex gap-2">
+                        <button onClick={lancerCorrection} disabled={corr.etat === "cours"} className="px-3.5 py-2 text-xs"
+                          style={{ borderRadius: 9, background: T.accent, color: "#fff", fontWeight: 700, opacity: corr.etat === "cours" ? 0.7 : 1 }}>
+                          {corr.etat === "cours" ? "Réécriture…" : "Refaire cette section"}
+                        </button>
+                        <button onClick={() => setCorr(null)} className="px-3 py-2 text-xs" style={{ color: T.ink2 }}>Annuler</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
               {l.map((x, j) => (
                 <div key={j} className="flex gap-2.5 mb-2 last:mb-0">
                   <span className="fi-puce shrink-0" style={{ width: 5, height: 5, borderRadius: 99, marginTop: 8 }} />
@@ -10740,7 +10860,7 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
                 </div>
               ))}
               {sch.map((s, j) => <SchemaFiche key={j} s={s} />)}
-              {ims.length > 0 && <div className="fi-imgs">{ims.map((x, j) => <ImageFiche key={j} im={x} />)}</div>}
+              {ims.length > 0 && <div className="fi-imgs">{ims.map((x, j) => <ImageFiche key={j} im={x} eager={lot} />)}</div>}
               {vds.length > 0 && <div className="fi-imgs">{vds.map((x, j) => <VideoFiche key={j} v={x} />)}</div>}
             </section>
             {blocPlus}
@@ -10785,7 +10905,36 @@ function FicheVue({ fiche, items, colleges, onRetour, onSupprimer, onRegenerer, 
   );
 }
 
-function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirItem, aCreer, onCree }) {
+function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirItem, aCreer, onCree, onTester }) {
+  const [lot, setLot] = useState(null);
+  useEffect(() => {
+    if (!lot) return;
+    const avant = document.title;
+    document.title = `Fiches - ${lot.nom}`;
+    const fin = () => { document.title = avant; setLot(null); };
+    const t = setTimeout(() => {
+      try { window.print(); } catch (e) {}
+      setTimeout(fin, 800);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [lot]);
+  const corrigerSection = async (f, k, remarque) => {
+    const it = items.find((i) => i.id === f.itemId);
+    const col = colleges.find((x) => x.id === (it ? it.collegeId : f.collegeId));
+    const c = f.contenu || {};
+    const nomSection = (SECTIONS_FICHE.find(([x]) => x === k) || [k, k])[1];
+    const r = await appelIA("section", { pathologie: c.titre || f.titre, nomSection, remarque,
+      actuel: JSON.stringify(((c.sections || {})[k] || []).map((x) => ({ t: (x && x.t) || x, pourquoi: (x && x.pourquoi) || "" }))),
+      numero: it ? it.numero : null, college: col ? col.nom : "", requete: `${c.titre || f.titre} ${nomSection} ${remarque || ""}` });
+    const points = (r.points || []).filter((x) => x && x.t);
+    if (!points.length) throw new Error("Réponse vide, réessaie.");
+    const nvSch = (r.schemas || []).filter((x) => x && (x.etapes || x.branches || x.lignes)).map((x) => ({ ...x, section: k }));
+    const nc = { ...c, sections: { ...(c.sections || {}), [k]: points },
+      schemas: nvSch.length ? [...(c.schemas || []).filter((x) => x.section !== k), ...nvSch] : c.schemas,
+      corrections: [...(c.corrections || []), { d: auj(), section: k, remarque: remarque || "", note: r.note || "" }] };
+    onMaj((l) => l.map((x) => (x.id === f.id ? { ...x, contenu: nc } : x)));
+    return r.note || "";
+  };
   const [q, setQ] = useState("");
   const [enCours, setEnCours] = useState(null);
   const [erreur, setErreur] = useState(null);
@@ -10825,6 +10974,7 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
     sous={etape === "images" ? "Radiopaedia et Wikimedia Commons, quelques secondes" : "Environ 40 secondes"} />;
   if (fiche) return (
     <FicheVue fiche={fiche} items={items} colleges={colleges} onRetour={() => onOuvrir(null)} onOuvrirItem={onOuvrirItem}
+      onTester={onTester ? () => onTester(fiche) : null} onCorrigerSection={(k, rq) => corrigerSection(fiche, k, rq)}
       onSupprimer={() => { onMaj((l) => l.filter((x) => x.id !== fiche.id)); onOuvrir(null); }}
       onRegenerer={() => generer(fiche.demande || fiche.titre, fiche.id)} />
   );
@@ -10871,7 +11021,26 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
           </div>
         )
       ) : (
-        <GroupesFiches liste={liste} items={items} colleges={colleges} onOuvrir={onOuvrir} />
+        <GroupesFiches liste={liste} items={items} colleges={colleges} onOuvrir={onOuvrir}
+          onPdf={(g) => setLot({ nom: g.nom, fiches: g.l.map((x) => x.f) })} />
+      )}
+      {lot && (
+        <div className="fi-lot" aria-hidden="true">
+          <div className="fi-couv">
+            <p className="fi-couv-sur">EDN Go · fiches de révision</p>
+            <h1 className="fi-couv-t">{lot.nom}</h1>
+            <p className="fi-couv-n">{lot.fiches.length} fiche{lot.fiches.length > 1 ? "s" : ""} · {dCourte(auj())}</p>
+            <ol className="fi-couv-l">
+              {lot.fiches.map((f) => {
+                const it = items.find((i) => i.id === f.itemId);
+                return <li key={f.id}>{it ? `Item ${it.numero} · ` : ""}{(f.contenu && f.contenu.titre) || f.titre}</li>;
+              })}
+            </ol>
+          </div>
+          {lot.fiches.map((f) => (
+            <FicheVue key={f.id} fiche={f} items={items} colleges={colleges} lot onRetour={() => {}} onOuvrirItem={() => {}} />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -10879,7 +11048,7 @@ function FichesIA({ fiches, onMaj, items, colleges, ouverte, onOuvrir, onOuvrirI
 
 /* Fiches rangées par collège : un bloc repliable par collège, dans l'ordre des collèges,
    les fiches triées par numéro d'item. */
-function GroupesFiches({ liste, items, colleges, onOuvrir }) {
+function GroupesFiches({ liste, items, colleges, onOuvrir, onPdf }) {
   const [fermes, setFermes] = useState(() => {
     try { return JSON.parse(localStorage.getItem("edngo-fiches-fermes") || "[]"); } catch (e) { return []; }
   });
@@ -10914,14 +11083,23 @@ function GroupesFiches({ liste, items, colleges, onOuvrir }) {
         const ferme = fermes.includes(g.id);
         return (
           <section key={g.id} id={"gf-" + g.id} className="mb-3" style={{ scrollMarginTop: 72 }}>
-            <button onClick={() => basculer(g.id)} aria-expanded={!ferme} className="w-full flex items-center gap-2 px-1 py-2 text-left">
-              <span style={{ width: 4, height: 16, borderRadius: 99, background: g.coul }} />
-              <span className="flex-1 min-w-0 truncate" style={{ fontSize: 14, fontWeight: 700 }}>{g.nom}</span>
-              <span className="num text-xs" style={{ color: T.ink2 }}>{g.l.length} fiche{g.l.length > 1 ? "s" : ""}</span>
-              <span aria-hidden="true" style={{ color: T.ink2, transform: ferme ? "rotate(-90deg)" : "none", transition: "transform 150ms ease" }}>
-                <Ic n="chevron" s={15} c={T.ink2} />
-              </span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button onClick={() => basculer(g.id)} aria-expanded={!ferme} className="flex-1 min-w-0 flex items-center gap-2 px-1 py-2 text-left">
+                <span style={{ width: 4, height: 16, borderRadius: 99, background: g.coul }} />
+                <span className="flex-1 min-w-0 truncate" style={{ fontSize: 14, fontWeight: 700 }}>{g.nom}</span>
+                <span className="num text-xs" style={{ color: T.ink2 }}>{g.l.length} fiche{g.l.length > 1 ? "s" : ""}</span>
+                <span aria-hidden="true" style={{ color: T.ink2, transform: ferme ? "rotate(-90deg)" : "none", transition: "transform 150ms ease" }}>
+                  <Ic n="chevron" s={15} c={T.ink2} />
+                </span>
+              </button>
+              {onPdf && (
+                <button onClick={() => onPdf(g)} aria-label={`Toutes les fiches de ${g.nom} en PDF`}
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs"
+                  style={{ borderRadius: 9, border: `1px solid ${T.line}`, color: T.ink2, fontWeight: 650 }}>
+                  <Ic n="download" s={13} /> PDF
+                </button>
+              )}
+            </div>
             {!ferme && (
               <div style={{ background: T.card, borderRadius: 14, border: `1px solid ${T.line}`, overflow: "hidden" }}>
                 {g.l.map(({ f, it }, k) => (
