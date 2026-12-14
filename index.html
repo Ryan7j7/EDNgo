@@ -6114,6 +6114,29 @@ function App() {
     })();
   }, []);
 
+  /* Flashcards du carnet : toutes les entrées pas encore transformées le sont
+     à la première ouverture, puis chaque dimanche. En silence, sans bloquer l'app. */
+  const autoCartes = useRef(false);
+  useEffect(() => {
+    if (!pret || autoCartes.current) return;
+    autoCartes.current = true;
+    if (!miseAJourCartesDue()) return;
+    const lot = erreurs.filter((e) => !e.carteFaite && (e.texte || e.qcm) && e.genre !== "notion");
+    if (!lot.length) { try { localStorage.setItem(CLE_AUTO_CARTES, auj()); } catch (x) {} return; }
+    const t = setTimeout(async () => {
+      try {
+        const nouvelles = await cartesDepuisErreurs(lot, items);
+        if (!nouvelles.length) return;
+        const ids = lot.map((e) => e.id);
+        setCartesCarnet((l) => [...l, ...nouvelles.map((c) => ({ ...c, id: uid(), date: auj() }))]);
+        setErreurs((l) => l.map((e) => ids.includes(e.id) ? { ...e, carteFaite: auj() } : e));
+        try { localStorage.setItem(CLE_AUTO_CARTES, auj()); localStorage.setItem(CLE_CARNET, auj()); } catch (x) {}
+        setAlerte(`Carnet d'erreurs : ${nouvelles.length} nouvelle${nouvelles.length > 1 ? "s" : ""} flashcard${nouvelles.length > 1 ? "s" : ""}, à réviser dans Carnet d'erreurs, mode Réviser.`);
+      } catch (x) { /* pas de réseau ou pas de code : on réessaiera à la prochaine ouverture */ }
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [pret]);
+
   /* Aligne les données sauvegardées sur le catalogue officiel : renomme les
      anciens collèges, réaffecte chaque item à son collège, fusionne les
      doublons de numéro en conservant les QCM, fiches et résultats liés. */
@@ -10466,6 +10489,46 @@ CONSIGNES.cartes = {
     'Réponds uniquement par un objet JSON, sans texte autour :\n{"cartes": [{"source": <index de l\'entrée>, "recto": "...", "verso": "..."}]}'),
   message: (d) => d.liste,
 };
+/* Transforme des entrées du carnet en flashcards, chacune liée à son entrée.
+   Par paquets de 20 pour rester dans la taille d'une réponse. */
+async function cartesDepuisErreurs(lot, items) {
+  const toutes = [];
+  for (let d = 0; d < lot.length; d += 20) {
+    const part = lot.slice(d, d + 20);
+    const liste = part.map((e, k) => {
+      const it = items.find((i) => i.id === e.itemId);
+      const entete = it ? `[item ${it.numero} — ${it.titre}] ` : "";
+      if (e.qcm) {
+        const bonnes = (e.qcm.props || []).filter((p) => p.vrai).map((p) => p.txt);
+        const ratees = (e.qcm.props || []).filter((p) => p.vrai !== p.coche).map((p) => p.txt);
+        return `${k}. ${entete}QCM raté : ${e.qcm.enonce}\n`
+          + `Réponses correctes : ${bonnes.join(" | ")}\n`
+          + `Ce qu'il a manqué : ${ratees.join(" | ")}`
+          + (e.qcm.explication ? `\nRaisonnement : ${e.qcm.explication}` : "");
+      }
+      return `${k}. ${entete}${e.texte}`;
+    }).join("\n\n");
+    const r = await appelIA("cartes", { liste });
+    const brut = Array.isArray(r) ? r : (r && r.cartes) || [];
+    brut.filter((c) => c && c.recto && c.verso).forEach((c) => {
+      const src = part[Number(c.source)] || part[0];
+      toutes.push({ recto: String(c.recto), verso: String(c.verso), itemId: src ? src.itemId || null : null,
+        erreurId: src ? src.id : null, origine: "carnet" });
+    });
+  }
+  return toutes;
+}
+/* mise à jour automatique du carnet : à la première ouverture, puis chaque dimanche
+   (ou dès que 7 jours sont passés sans mise à jour) */
+const CLE_AUTO_CARTES = "edngo-cartes-auto";
+function miseAJourCartesDue() {
+  let der = "";
+  try { der = localStorage.getItem(CLE_AUTO_CARTES) || ""; } catch (e) {}
+  if (!der) return true;
+  const ecart = (new Date(auj() + "T12:00:00") - new Date(der + "T12:00:00")) / 86400000;
+  return ecart >= 7 || (new Date().getDay() === 0 && der !== auj());
+}
+
 /* libellé d'un jour : Aujourd'hui, Hier, puis « lundi 7 décembre » */
 function libelleJour(iso) {
   if (!iso) return "Sans date";
@@ -12349,26 +12412,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
   const dateCarte = (c) => { const e = c.erreurId && erreurs.find((x) => x.id === c.erreurId); return (e && e.date) || c.date || ""; };
   /* transforme une liste d'entrées en flashcards (par le serveur), chaque carte liée à son entrée */
   const convertir = async (lot) => {
-    const liste = lot.map((e, k) => {
-      const it = items.find((i) => i.id === e.itemId);
-      const entete = it ? `[item ${it.numero} — ${it.titre}] ` : "";
-      if (e.qcm) {
-        const bonnes = (e.qcm.props || []).filter((p) => p.vrai).map((p) => p.txt);
-        const ratees = (e.qcm.props || []).filter((p) => p.vrai !== p.coche).map((p) => p.txt);
-        return `${k}. ${entete}QCM raté : ${e.qcm.enonce}\n`
-          + `Réponses correctes : ${bonnes.join(" | ")}\n`
-          + `Ce qu'il a manqué : ${ratees.join(" | ")}`
-          + (e.qcm.explication ? `\nRaisonnement : ${e.qcm.explication}` : "");
-      }
-      return `${k}. ${entete}${e.texte}`;
-    }).join("\n\n");
-    const r = await appelIA("cartes", { liste });
-    const brut = Array.isArray(r) ? r : (r && r.cartes) || [];
-    const nouvelles = brut.filter((c) => c && c.recto && c.verso).map((c) => {
-      const src = lot[Number(c.source)] || lot[0];
-      return { recto: String(c.recto), verso: String(c.verso), itemId: src ? src.itemId || null : null,
-        erreurId: src ? src.id : null, origine: "carnet" };
-    });
+    const nouvelles = await cartesDepuisErreurs(lot, items);
     if (!nouvelles.length) throw new Error("Aucune carte produite, réessaie.");
     onCartes(nouvelles, lot.map((e) => e.id));
     return nouvelles.length;
@@ -12656,6 +12700,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                 {aConvertir.length
                   ? `${aConvertir.length} entrée${aConvertir.length > 1 ? "s" : ""} pas encore transformée${aConvertir.length > 1 ? "s" : ""} en flashcards.`
                   : "Toutes tes entrées ont déjà leur flashcard."}
+                {" Mise à jour automatique chaque dimanche à l'ouverture de l'app."}
               </p>
               <button disabled={!aConvertir.length || travail}
                 onClick={async () => {
