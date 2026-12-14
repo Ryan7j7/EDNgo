@@ -8866,7 +8866,7 @@ function Flashcards({ cartes, onAjouter, onSupprimer, onNoter, resume, onIA }) {
               background: T.accentPale, borderRadius: 12, padding: "26px 24px",
               display: "flex", flexDirection: "column", justifyContent: "center",
             }}>
-              <p className="text-xs mb-3" style={{ color: T.accent, fontWeight: 800, letterSpacing: "0.1em" }}>QUESTION</p>
+              <p className="text-xs mb-3" style={{ color: T.accent, fontWeight: 700 }}>Question</p>
               <p style={{ fontFamily: lecture, fontSize: 19, lineHeight: 1.55, color: "#EAEBEE" }}>{c.recto}</p>
               <p className="text-xs mt-6" style={{ color: T.accent, fontWeight: 600 }}>Appuie pour retourner</p>
             </div>
@@ -8877,7 +8877,7 @@ function Flashcards({ cartes, onAjouter, onSupprimer, onNoter, resume, onIA }) {
               borderRadius: 12, padding: "26px 24px", overflowY: "auto",
               display: "flex", flexDirection: "column", justifyContent: "center",
             }}>
-              <p className="text-xs mb-3" style={{ color: T.ink2, fontWeight: 800, letterSpacing: "0.1em" }}>RÉPONSE</p>
+              <p className="text-xs mb-3" style={{ color: T.ink2, fontWeight: 700 }}>Réponse</p>
               <p style={{ fontFamily: lecture, fontSize: 17.5, lineHeight: 1.7, color: "#E1E3E6" }}>{c.verso}</p>
               <p className="text-xs mt-6" style={{ color: T.ink2 }}>Appuie pour revoir la question</p>
             </div>
@@ -10459,6 +10459,27 @@ async function appelServeur(mode, donnees) {
 
 /* Envoie les consignes de l'app ; si le serveur est encore l'ancienne version
    (qui ne connaît pas le mode « consignes »), utilise ses propres consignes. */
+/* flashcards du carnet : même consigne, réponse en objet JSON pour le serveur */
+CONSIGNES.cartes = {
+  max: 6000,
+  system: CONSIGNE_CARNET.replace(/Réponds uniquement par un tableau JSON[\s\S]*$/,
+    'Réponds uniquement par un objet JSON, sans texte autour :\n{"cartes": [{"source": <index de l\'entrée>, "recto": "...", "verso": "..."}]}'),
+  message: (d) => d.liste,
+};
+/* libellé d'un jour : Aujourd'hui, Hier, puis « lundi 7 décembre » */
+function libelleJour(iso) {
+  if (!iso) return "Sans date";
+  if (iso === auj()) return "Aujourd'hui";
+  const h = new Date(); h.setDate(h.getDate() - 1);
+  const hi = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
+  if (iso === hi) return "Hier";
+  const d = new Date(iso + "T12:00:00");
+  const opts = { weekday: "long", day: "numeric", month: "long" };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  const t = new Intl.DateTimeFormat("fr-FR", opts).format(d);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 async function appelIA(mode, donnees) {
   const C = CONSIGNES[mode];
   if (!C) return appelServeur(mode, donnees);
@@ -12304,7 +12325,10 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
   const [section, setSection] = useState("erreurs");
   const [texte, setTexte] = useState("");
   const [rech, setRech] = useState("");
-  const [groupe, setGroupe] = useState("college");
+  const [groupe, setGroupeBrut] = useState(() => { try { return localStorage.getItem("edngo-carnet-groupe") || "college"; } catch (e) { return "college"; } });
+  const setGroupe = (g) => { setGroupeBrut(g); try { localStorage.setItem("edngo-carnet-groupe", g); } catch (e) {} };
+  const [filtreCartes, setFiltreCartes] = useState("toutes");
+  const [carteVue, setCarteVue] = useState(null);
   /* collèges affichés : liste vide = tout ; "sans" = entrées sans rattachement */
   const [voir, setVoirBrut] = useState(() => { try { return JSON.parse(localStorage.getItem("edngo-carnet-voir") || "[]"); } catch (e) { return []; } });
   const setVoir = (l) => { setVoirBrut(l); try { localStorage.setItem("edngo-carnet-voir", JSON.stringify(l)); } catch (e) {} };
@@ -12321,6 +12345,40 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
 
   /* Entrées qui n'ont pas encore donné de flashcard. */
   const aConvertir = erreurs.filter((e) => !e.carteFaite && (e.texte || e.qcm));
+  const cartesDe = (id) => cartesCarnet.filter((c) => c.erreurId === id);
+  const dateCarte = (c) => { const e = c.erreurId && erreurs.find((x) => x.id === c.erreurId); return (e && e.date) || c.date || ""; };
+  /* transforme une liste d'entrées en flashcards (par le serveur), chaque carte liée à son entrée */
+  const convertir = async (lot) => {
+    const liste = lot.map((e, k) => {
+      const it = items.find((i) => i.id === e.itemId);
+      const entete = it ? `[item ${it.numero} — ${it.titre}] ` : "";
+      if (e.qcm) {
+        const bonnes = (e.qcm.props || []).filter((p) => p.vrai).map((p) => p.txt);
+        const ratees = (e.qcm.props || []).filter((p) => p.vrai !== p.coche).map((p) => p.txt);
+        return `${k}. ${entete}QCM raté : ${e.qcm.enonce}\n`
+          + `Réponses correctes : ${bonnes.join(" | ")}\n`
+          + `Ce qu'il a manqué : ${ratees.join(" | ")}`
+          + (e.qcm.explication ? `\nRaisonnement : ${e.qcm.explication}` : "");
+      }
+      return `${k}. ${entete}${e.texte}`;
+    }).join("\n\n");
+    const r = await appelIA("cartes", { liste });
+    const brut = Array.isArray(r) ? r : (r && r.cartes) || [];
+    const nouvelles = brut.filter((c) => c && c.recto && c.verso).map((c) => {
+      const src = lot[Number(c.source)] || lot[0];
+      return { recto: String(c.recto), verso: String(c.verso), itemId: src ? src.itemId || null : null,
+        erreurId: src ? src.id : null, origine: "carnet" };
+    });
+    if (!nouvelles.length) throw new Error("Aucune carte produite, réessaie.");
+    onCartes(nouvelles, lot.map((e) => e.id));
+    return nouvelles.length;
+  };
+  const [uneEnCours, setUneEnCours] = useState(null);
+  const convertirUne = async (e) => {
+    setUneEnCours(e.id);
+    try { await convertir([e]); setCarteVue(e.id); } catch (x) { setEnvoi("echec"); }
+    setUneEnCours(null);
+  };
   const [aRanger, setARanger] = useState(null);
   const [rangerCol, setRangerCol] = useState(false);
 
@@ -12339,23 +12397,24 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
   const deLaSection = erreurs.filter((e) => sectionDe(e) === section);
   /* un collège choisi qui n'a rien dans cette section est ignoré */
   const actifs = voir.filter((k) => deLaSection.some((e) => cleCol(e) === k));
-  const visibles = deLaSection.filter((e) => !actifs.length || actifs.includes(cleCol(e)))
+  const visibles = deLaSection.filter((e) => groupe === "date" || !actifs.length || actifs.includes(cleCol(e)))
     .sort((a, b) => (section === "notions" ? (a.fait ? 1 : 0) - (b.fait ? 1 : 0) : 0));
   const itemDe = (e) => items.find((i) => i.id === e.itemId);
 
   /* regroupement */
   const paquets = {};
+  const isoDe = {};
   visibles.forEach((e) => {
     let cle = "Sans rattachement";
     if (groupe === "college") { const c = colDe(e); if (c) cle = c.nom; }
     else if (groupe === "item") { const it = itemDe(e); const c = colDe(e); if (it) cle = `${it.numero}. ${it.titre}`; else if (c) cle = c.nom; }
-    else cle = dCourte(e.date) || e.date;
+    else { cle = libelleJour(e.date); isoDe[cle] = e.date || ""; }
     (paquets[cle] = paquets[cle] || []).push(e);
   });
   const cles = Object.keys(paquets).sort((a, b) => {
     if (a === "Sans rattachement") return 1;
     if (b === "Sans rattachement") return -1;
-    return groupe === "date" ? b.localeCompare(a) : a.localeCompare(b);
+    return groupe === "date" ? (isoDe[b] || "").localeCompare(isoDe[a] || "") : a.localeCompare(b, "fr");
   });
 
   const valider = (itemId, collegeId) => {
@@ -12418,7 +12477,25 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
       {mode !== "revision" && section === "erreurs" && <ProfilErreurs items={items} colleges={colleges} />}
 
       {mode === "revision" && (() => {
-        const paquet = cartesCarnet;
+        const il7 = new Date(); il7.setDate(il7.getDate() - 6);
+        const depuis7 = `${il7.getFullYear()}-${String(il7.getMonth() + 1).padStart(2, "0")}-${String(il7.getDate()).padStart(2, "0")}`;
+        const paquet = cartesCarnet.filter((c) => filtreCartes === "toutes" ? true
+          : filtreCartes === "jour" ? dateCarte(c) === auj()
+          : filtreCartes === "semaine" ? dateCarte(c) >= depuis7
+          : dateCarte(c) === filtreCartes);
+        const filtres = (
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {[["toutes", "Toutes"], ["jour", "Aujourd'hui"], ["semaine", "7 derniers jours"],
+              ...(/^\d{4}-/.test(filtreCartes) ? [[filtreCartes, libelleJour(filtreCartes)]] : [])].map(([v, l]) => (
+              <button key={v} onClick={() => { setFiltreCartes(v); setNCarte(0); setFace(false); }} className="px-3 py-1.5 text-xs"
+                style={{ borderRadius: 8, fontWeight: 600, border: `1px solid ${filtreCartes === v ? T.accent : T.line}`,
+                  background: filtreCartes === v ? T.accentPale : "transparent", color: filtreCartes === v ? T.accent : T.ink2 }}>{l}</button>
+            ))}
+          </div>
+        );
+        if (cartesCarnet.length && !paquet.length) return (
+          <div>{filtres}<p className="text-sm py-4" style={{ color: T.ink2 }}>Aucune flashcard pour cette période.</p></div>
+        );
         if (!paquet.length) return (
           <p className="text-sm py-6" style={{ color: T.ink2, lineHeight: 1.7 }}>
             Aucune flashcard pour l'instant. Passe en mode Interface et appuie sur
@@ -12431,6 +12508,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
 
         return (
           <div>
+            {filtres}
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs" style={{ color: T.ink2 }}>
                 Carte {k + 1} sur {paquet.length}
@@ -12456,7 +12534,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                 <div style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden",
                   WebkitBackfaceVisibility: "hidden", background: T.accentPale, borderRadius: 12,
                   padding: "24px 22px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                  <p className="text-xs mb-3" style={{ color: T.accent, fontWeight: 800, letterSpacing: "0.1em" }}>QUESTION</p>
+                  <p className="text-xs mb-3" style={{ color: T.accent, fontWeight: 700 }}>Question</p>
                   <p style={{ fontFamily: lecture, fontSize: 18.5, lineHeight: 1.55, color: "#EAEBEE" }}>{c.recto}</p>
                   <p className="text-xs mt-5" style={{ color: T.accent, fontWeight: 600 }}>Appuie pour retourner</p>
                 </div>
@@ -12464,7 +12542,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                   WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", background: T.card,
                   border: `1.5px solid ${T.line}`, borderRadius: 12, padding: "24px 22px", overflowY: "auto",
                   display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                  <p className="text-xs mb-3" style={{ color: T.ink2, fontWeight: 800, letterSpacing: "0.1em" }}>RÉPONSE</p>
+                  <p className="text-xs mb-3" style={{ color: T.ink2, fontWeight: 700 }}>Réponse</p>
                   <p style={{ fontFamily: lecture, fontSize: 17, lineHeight: 1.7, color: "#E1E3E6",
                     whiteSpace: "pre-wrap" }}>{c.verso}</p>
                 </div>
@@ -12583,33 +12661,8 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                 onClick={async () => {
                   setTravail(true); setEnvoi(null);
                   try {
-                    const liste = aConvertir.map((e, k) => {
-                      const it = items.find((i) => i.id === e.itemId);
-                      const entete = it ? `[item ${it.numero} — ${it.titre}] ` : "";
-                      if (e.qcm) {
-                        const bonnes = (e.qcm.props || []).filter((p) => p.vrai).map((p) => p.txt);
-                        const ratees = (e.qcm.props || []).filter((p) => p.vrai !== p.coche).map((p) => p.txt);
-                        return `${k}. ${entete}QCM raté : ${e.qcm.enonce}\n`
-                          + `Réponses correctes : ${bonnes.join(" | ")}\n`
-                          + `Ce qu'il a manqué : ${ratees.join(" | ")}`
-                          + (e.qcm.explication ? `\nRaisonnement : ${e.qcm.explication}` : "");
-                      }
-                      return `${k}. ${entete}${e.texte}`;
-                    }).join("\n\n");
-
-                    const rep = await demanderIA(CONSIGNE_CARNET, liste, 6000);
-                    const cartes = extraireJson(rep);
-                    if (!Array.isArray(cartes) || !cartes.length) throw new Error("Aucune carte produite");
-
-                    const nouvelles = cartes
-                      .filter((c) => c && c.recto && c.verso)
-                      .map((c) => {
-                        const src = aConvertir[Number(c.source)] || aConvertir[0];
-                        return { recto: String(c.recto), verso: String(c.verso),
-                          itemId: src ? src.itemId || null : null, origine: "carnet" };
-                      });
-                    onCartes(nouvelles, aConvertir.map((e) => e.id));
-                    setEnvoi("cartes:" + nouvelles.length);
+                    const n = await convertir(aConvertir);
+                    setEnvoi("cartes:" + n);
                   } catch (e) {
                     setEnvoi(String(e.message) === "PAS_DE_CLE" ? "sanscle" : "echec");
                   }
@@ -12647,7 +12700,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
             const nb = {};
             deLaSection.forEach((e) => { const k = cleCol(e); nb[k] = (nb[k] || 0) + 1; });
             const presents = colleges.filter((c) => nb[c.id]);
-            if (presents.length + (nb.sans ? 1 : 0) < 2) return null;
+            if (groupe === "date" || presents.length + (nb.sans ? 1 : 0) < 2) return null;
             const bascule = (k) => setVoir(voir.includes(k) ? voir.filter((x) => x !== k) : [...voir, k]);
             const puce = (k, nom, coul, n) => {
               const on = actifs.includes(k);
@@ -12681,7 +12734,7 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
 
           <div className="flex flex-wrap gap-2 mb-4">
             <span className="text-xs py-2" style={{ color: T.ink2 }}>Classer par</span>
-            {[["college", "Collège"], ["item", "Item"], ["date", "Date"]].map(([v, l]) => (
+            {[["date", "Date"], ["college", "Collège"], ["item", "Item"]].map(([v, l]) => (
               <button key={v} onClick={() => setGroupe(v)} className="px-4 py-2 text-xs doux"
                 style={{ borderRadius: 999, fontWeight: 600,
                   background: groupe === v ? T.accent : "transparent", color: groupe === v ? "#fff" : T.ink2,
@@ -12696,10 +12749,10 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
             /* L'en-tête reprend toujours la couleur du collège concerné, y
                compris quand on classe par item ou par date. */
             const prem = paquets[cle][0];
-            const colGroupe = groupe === "college" && cle !== "Sans rattachement"
+            const colGroupe = groupe === "date" ? null : groupe === "college" && cle !== "Sans rattachement"
               ? cle
               : (colDe(prem) || {}).nom;
-            const p = colGroupe ? pal(colGroupe) : { fg: T.ink2, bg: T.card };
+            const p = colGroupe ? pal(colGroupe) : groupe === "date" ? { fg: T.ink, bg: T.card } : { fg: T.ink2, bg: T.card };
 
             const itGroupe = groupe === "item" ? itemDe(prem) : null;
             return (
@@ -12725,6 +12778,12 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                       </span>
                     )}
                   </span>
+                  {groupe === "date" && isoDe[cle] && cartesCarnet.some((c) => dateCarte(c) === isoDe[cle]) && (
+                    <button onClick={() => { setFiltreCartes(isoDe[cle] === auj() ? "jour" : isoDe[cle]); setNCarte(0); setFace(false); setMode("revision"); }}
+                      className="shrink-0 text-xs px-2.5 py-1" style={{ borderRadius: 8, background: "rgba(0,0,0,0.28)", color: p.fg, fontWeight: 700 }}>
+                      Réviser les cartes
+                    </button>
+                  )}
                   <span className="shrink-0 text-xs px-2 py-0.5" style={{ borderRadius: 999,
                     background: "rgba(0,0,0,0.28)", color: p.fg, fontWeight: 800 }}>
                     {paquets[cle].length}
@@ -12769,12 +12828,25 @@ function Erreurs({ erreurs, items, colleges, onAjouter, onModifier, onBasculer, 
                             </button>
                           )}
                           <span className="block text-xs mt-1" style={{ color: T.ink2 }}>
-                            {dCourte(e.date) || e.date}
+                            {groupe === "date" ? (col ? <span style={{ color: pc.fg, fontWeight: 700 }}>{col.nom}</span> : "Sans collège") : (dCourte(e.date) || e.date)}
                             {e.qcm && ` · ${e.qcm.disc} discordance(s) · ${e.qcm.pts} pt`}
                             {it && groupe !== "item" && <> · <button onClick={() => onOuvrir(it.id)}
                               style={{ color: pc.fg, fontWeight: 800 }}>item {it.numero}</button></>}
                             {!e.qcm && edite !== e.id && <> · <button onClick={() => { setEdite(e.id); setBrouillon(e.texte); }} style={{ color: T.accent }}>modifier</button></>}
+                            {section !== "notions" && (cartesDe(e.id).length > 0 ? (
+                              <> · <button onClick={() => setCarteVue(carteVue === e.id ? null : e.id)} style={{ color: T.haut, fontWeight: 700 }}>
+                                {carteVue === e.id ? "masquer la flashcard" : `flashcard${cartesDe(e.id).length > 1 ? "s" : ""} (${cartesDe(e.id).length})`}</button></>
+                            ) : !e.carteFaite && (
+                              <> · <button onClick={() => convertirUne(e)} disabled={uneEnCours === e.id} style={{ color: T.accent }}>
+                                {uneEnCours === e.id ? "création…" : "créer la flashcard"}</button></>
+                            ))}
                           </span>
+                          {carteVue === e.id && cartesDe(e.id).map((c) => (
+                            <span key={c.id} className="block mt-2 p-3" style={{ borderRadius: 10, background: T.paper, border: `1px solid ${T.line}` }}>
+                              <span className="block text-sm" style={{ fontWeight: 600, lineHeight: 1.5 }}>{c.recto}</span>
+                              <span className="block text-sm mt-1.5" style={{ color: T.ink2, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{c.verso}</span>
+                            </span>
+                          ))}
                         </span>
                         {e.qcm && (
                           <button onClick={() => setDeplie(ouvert ? null : e.id)} className="shrink-0 text-xs px-3 py-1.5 doux"
