@@ -499,6 +499,7 @@ const ONGLETS = [
   ["erreurs",   "Carnet d'erreurs", "!", "Mes erreurs et mes mémos", "#FF5A5A", "#2A0F12"],
   ["fichesia",  "Fiches",    "✎", "Une pathologie, une fiche", "#6FA3D8", "#1B2836"],
   ["sessions",  "Sessions",  "◔", "Mes dossiers faits", "#B47CE8", "#191129"],
+  ["apps",      "Apps",      "◇", "Réviser en manipulant", "#8FB4F0", "#141B2A"],
 ];
 /* Icônes au trait, une seule famille dans toute l'application. */
 const ICONES_SVG = {
@@ -516,6 +517,7 @@ const ICONES_SVG = {
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
   award: "M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M8.5 14 7 21l5-3 5 3-1.5-7",
   alert: "M12 3.5 2.5 20h19z M12 10v4 M12 17h.01",
+  cube: "M12 2.8 4 7.2v9.6l8 4.4 8-4.4V7.2z M4.2 7.3 12 11.6l7.8-4.3 M12 11.6v9.4",
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
   refresh: "M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7",
   download: "M12 4v11 M7 10l5 5 5-5 M5 20h14",
@@ -534,9 +536,9 @@ function Ic({ n, s = 20, c = "currentColor", w = 1.8 }) {
 }
 const ICONE_ONGLET = { accueil: "home", todo: "calendar", exercice: "target", dossiers: "folder", grille: "grid",
   colleges: "list", cours: "book", cards: "cards", ai: "sparkle", stats: "chart", horloge: "clock",
-  resultats: "award", erreurs: "alert", fichesia: "book", sessions: "clock" };
-/* barre du bas : les cinq écrans de tous les jours, le reste derrière « Plus » */
-const BARRE = [["accueil", "Accueil"], ["todo", "Planning"], ["grille", "Grille"], ["exercice", "Exercices"], ["fichesia", "Fiches"]];
+  resultats: "award", erreurs: "alert", fichesia: "book", sessions: "clock", apps: "cube" };
+/* barre du bas : les écrans de tous les jours, le reste derrière « Plus » */
+const BARRE = [["accueil", "Accueil"], ["todo", "Planning"], ["grille", "Grille"], ["exercice", "Exercices"], ["fichesia", "Fiches"], ["apps", "Apps"]];
 /* « Exercices » regroupe l'entraînement, les dossiers et les résultats */
 const SOUS_EXERCICES = [["exercice", "S'entraîner"], ["dossiers", "Dossiers"], ["sessions", "Sessions"], ["resultats", "Résultats"]];
 const ongletBarre = (v) => (SOUS_EXERCICES.some(([x]) => x === v) ? "exercice" : v);
@@ -6048,6 +6050,7 @@ function App() {
   const [alerte, setAlerte] = useState(null);
 
   const [vue, setVue] = useState("accueil");
+  const [appOuverte, setAppOuverte] = useState(null); // { a, depuis, retour } : app en plein écran, carte d'où elle s'ouvre, texte du bouton de sortie
 
   /* Historique des onglets visités, pour que la flèche revienne d'où l'on vient. */
   const pile = useRef([]);
@@ -6445,7 +6448,8 @@ function App() {
 
   const exporter = () => {
     const b = new Blob([JSON.stringify({ colleges, items, cartes, qcms, annales, resultats,
-      erreurs, cours, fiches, taches, dossiers, seances, notesJour, repousses, echeances, cartesCarnet, fichesIA, sessionsDossier: sessionsD }, null, 2)], { type: "application/json" });
+      erreurs, cours, fiches, taches, dossiers, seances, notesJour, repousses, echeances, cartesCarnet, fichesIA, sessionsDossier: sessionsD,
+      apps: progressionApps() }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(b); a.download = `edn-go-${VERSION}-${auj()}.json`; a.click();
     URL.revokeObjectURL(a.href);
@@ -6482,6 +6486,7 @@ function App() {
           if (d.cartesCarnet) setCartesCarnet(d.cartesCarnet);
           if (d.fichesIA) setFichesIA(d.fichesIA);
           if (Array.isArray(d.sessionsDossier)) majSessions(() => d.sessionsDossier);
+          if (d.apps) reprendreApps(d.apps);
           setAlerte(`Sauvegarde restaurée : ${(d.items || []).length} items, ${(d.qcms || []).length} QCM, `
             + `${(d.cartes || []).length} flashcards, ${(d.fiches || []).length} fiche(s). Les PDF ne sont pas dans l'export.`);
           return;
@@ -6635,6 +6640,10 @@ function App() {
         button { transition: transform 120ms ease, opacity 120ms ease; }
         .fixe, .fixe:active, .fixe *:active { transform: none !important; }
         .relief { transition: transform 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms ease, background 180ms ease, filter 180ms ease; }
+        .quitte-app { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); height: 40px;
+          padding: 0 15px 0 9px; display: flex; align-items: center; gap: 5px; border-radius: 999px; background: rgba(17,26,44,0.86);
+          border: 1px solid rgba(255,255,255,0.14); color: #fff; font-size: 15px; font-weight: 600; line-height: 1; }
+        @media (min-width: 860px) and (min-height: 461px) { .quitte-app { top: 26px; left: 56px; } }
         @media (hover: hover) {
           .relief:hover { filter: brightness(1.12); }
           .releve:hover { background-color: ${T.eleve} !important; }
@@ -6771,6 +6780,7 @@ function App() {
             onCreerFiche={(x) => { setHubItem(null); setFicheOuverte(null); setFicheACreer({ texte: x.titre, itemId: x.id, n: Date.now() }); setCollegeId(null); setItemId(null); setVue("fichesia"); }}
             onOuvrirComplet={(id) => { setHubItem(null); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }}
             onEtoile={basculerEtoile} onNotionFait={basculerNotion}
+            onApp={(a, depuis, retour) => setAppOuverte({ a, depuis, retour })}
             onGenererQcm={async (x) => {
               const col = colleges.find((c) => c.id === x.collegeId);
               const deja = qcms.filter((c) => c.itemId === x.id).slice(-25).map((c) => c.enonce).join(" | ").slice(0, 3000);
@@ -6797,6 +6807,8 @@ function App() {
             onTermine={(r) => it.id && terminerDossier(it.id, r)} />
         );
       })()}
+
+      {appOuverte && <AppOuverte key={appOuverte.a.id} {...appOuverte} onFermer={() => setAppOuverte(null)} />}
 
       {alerte && (
         <button onClick={() => setAlerte(null)} className="w-full px-4 py-2 text-sm text-left"
@@ -6944,6 +6956,8 @@ function App() {
           <Sessions sessions={sessionsD} colleges={colleges}
             onOuvrir={(sx) => setDossierIA({ itemId: sx.itemId, consigne: "", revoir: sx, n: Date.now() })}
             onSupprimer={(id) => majSessions((l) => l.filter((x) => x.id !== id))} />
+        ) : vue === "apps" ? (
+          <Apps onOuvrir={(a, depuis) => setAppOuverte({ a, depuis })} />
         ) : vue === "cards" ? (
           <MyCards fiches={fiches} onMaj={setFiches} items={items} colleges={colleges}
             onOuvrirItem={(id) => { const it = items.find((x) => x.id === id); setVue("colleges"); setCollegeId(it.collegeId); setItemId(id); }} />
@@ -9859,7 +9873,7 @@ function Recherche({ items, colleges, fiches, onItem, onFiche, onCreerFiche, onF
 
 /* Tout ce qui concerne un item, réuni sur une page. */
 function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier, onEntrainer, onFiche, onCreerFiche,
-  onOuvrirComplet, onEtoile, onNotionFait, onGenererQcm }) {
+  onOuvrirComplet, onEtoile, onNotionFait, onGenererQcm, onApp }) {
   const [qcmEtat, setQcmEtat] = useState(null);
   const genererQcm = async () => {
     if (qcmEtat === "cours") return;
@@ -9868,6 +9882,7 @@ function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier,
     catch (e) { setQcmEtat(`err:${e.message}`); }
   };
   const avecSource = sourceCouvre(item.numero);
+  const apps = APPS.filter((a) => a.items.includes(item.numero));
   const col = colleges.find((c) => c.id === item.collegeId);
   const n = nivC(item);
   const N = NIVEAUX_C[n] || NIVEAUX_C[0];
@@ -9939,6 +9954,26 @@ function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier,
           <Tuile ic="grid" titre="Cours et suivi" sous="Compréhension, QCM, notes" onClick={() => onOuvrirComplet(item.id)} />
         </div>
 
+        {apps.length > 0 && (
+          <div className="mb-5">
+            <p className="text-xs mb-1.5 px-1" style={{ color: T.ink2, fontWeight: 600 }}>Apps</p>
+            <div style={{ background: T.card, borderRadius: 10, border: `1px solid ${T.line}`, overflow: "hidden" }}>
+              {apps.map((a, k) => (
+                <button key={a.id} onClick={(e) => onApp(a, e.currentTarget.getBoundingClientRect(), `Item ${item.numero}`)}
+                  className="w-full text-left flex items-center gap-3 p-3" style={{ borderTop: k ? `1px solid ${T.line}` : "none" }}>
+                  <img src={imageApp(a)} alt="" width="72" height="50" loading="lazy" className="shrink-0"
+                    style={{ width: 72, height: 50, borderRadius: 8, objectFit: "cover", background: a.fond }} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm" style={{ fontWeight: 600 }}>{a.titre}</span>
+                    <span className="block text-xs mt-0.5" style={{ color: T.ink2, lineHeight: 1.4 }}>{a.quoi}</span>
+                  </span>
+                  <Ic n="chevron" s={16} c={T.ink2} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {fs.length > 0 && (
           <div className="mb-5">
             <p className="text-xs mb-1.5 px-1" style={{ color: T.ink2, fontWeight: 600 }}>Fiches</p>
@@ -9986,6 +10021,134 @@ function HubItem({ item, colleges, fiches, erreurs, nbExos, onFermer, onDossier,
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ================== apps : réviser en manipulant ================== */
+
+/* Chaque app vit dans /apps/<id>/ et s'ouvre en plein écran par-dessus EDN Go.
+   Pour en ajouter une : son dossier, une ligne ici, puis « python3 outils/apps.py » (voir README).
+   v     : version de l'image, écrite par outils/apps.py
+   items : numéros des items où l'app est aussi proposée
+   cles  : début du nom de ses données sur l'appareil, pour la sauvegarde */
+const APPS = [
+  { id: "arteres", v: "2e260d6b", titre: "Les artères du cerveau", quoi: "Bouche une artère en 3D et devine les signes. Un film t'explique tout avant.",
+    college: "Neurologie", items: [340, 91, 92], fond: "#070c16", cles: "artcer-" },
+];
+const imageApp = (a) => `/apps/${a.id}/couverture.webp?v=${a.v}`;
+const suiviApp = (a) => { try { return JSON.parse(localStorage.getItem("edngo-app-" + a.id)); } catch (e) { return null; } };
+const cleApp = (k) => k.startsWith("edngo-app-") || APPS.some((a) => k.startsWith(a.cles));
+const progressionApps = () => {
+  const o = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (cleApp(k)) o[k] = localStorage.getItem(k); } } catch (e) {}
+  return o;
+};
+const reprendreApps = (o) => { try { Object.entries(o).forEach(([k, v]) => { if (cleApp(k) && typeof v === "string") localStorage.setItem(k, v); }); } catch (e) {} };
+
+function CarteApp({ a, onOuvrir }) {
+  const boite = useRef(null);
+  const s = suiviApp(a);
+  const part = s && s.fait > 0 && s.total > 0 ? Math.min(1, s.fait / s.total) : 0;
+  return (
+    <button ref={boite} onClick={() => onOuvrir(a, boite.current.getBoundingClientRect())}
+      className="relief w-full text-left flex flex-col" aria-label={`Ouvrir ${a.titre}. ${a.quoi}`}
+      style={{ borderRadius: 20, overflow: "hidden", background: a.fond, border: `1px solid ${T.line}` }}>
+      <img src={imageApp(a)} alt="" width="1440" height="900" style={{ display: "block", width: "100%", aspectRatio: "16 / 10", height: "auto", objectFit: "cover",
+        WebkitMaskImage: "linear-gradient(#000 74%, transparent)", maskImage: "linear-gradient(#000 74%, transparent)" }} />
+      <span className="block w-full" style={{ padding: "0 18px", marginTop: 2, position: "relative", fontSize: 21, fontWeight: 600, letterSpacing: "-0.012em", lineHeight: 1.2, color: "#fff" }}>{a.titre}</span>
+      <span className="flex items-end gap-4 w-full" style={{ padding: "5px 16px 16px 18px" }}>
+        <span className="flex-1 min-w-0 text-sm" style={{ color: "#B9C3D3", lineHeight: 1.45, textWrap: "pretty" }}>{a.quoi}</span>
+        <span className="shrink-0 flex items-center justify-center" style={{ height: 38, padding: "0 17px", borderRadius: 999,
+          background: "#fff", color: "#0B1220", fontSize: 14.5, fontWeight: 650 }}>{part ? "Reprendre" : "Ouvrir"}</span>
+      </span>
+      <span className="flex items-center gap-2 w-full text-xs" style={{ padding: "11px 18px 13px", borderTop: "1px solid rgba(255,255,255,0.09)", color: "#9FABBD" }}>
+        <span style={{ width: 7, height: 7, borderRadius: 99, background: pal(a.college).fg, flexShrink: 0 }} />
+        <span className="flex-1 min-w-0 truncate">{a.college}</span>
+        {part > 0 && <span className="shrink-0" style={{ color: "#D5DCE8" }}>{s.texte}</span>}
+      </span>
+      {part > 0 && <span className="block w-full" style={{ height: 3, background: "rgba(255,255,255,0.1)" }}>
+        <span className="block h-full" style={{ width: `${part * 100}%`, background: T.accent }} /></span>}
+    </button>
+  );
+}
+
+function Apps({ onOuvrir }) {
+  return (
+    <div className="vue">
+      <h2 className="mb-1" style={{ fontFamily: serif, fontSize: 26 }}>Apps</h2>
+      <p className="text-sm mb-4" style={{ color: T.ink2, lineHeight: 1.5 }}>De petites applications pour réviser en manipulant.</p>
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", alignItems: "start" }}>
+        {APPS.map((a) => <CarteApp key={a.id} a={a} onOuvrir={onOuvrir} />)}
+      </div>
+    </div>
+  );
+}
+
+/* encoche et barre du bas de l'iPhone, à transmettre à l'app */
+const margesEcran = () => {
+  const d = document.createElement("div"), e = (x) => `env(safe-area-inset-${x}, 0px)`;
+  d.style.cssText = `position:fixed;visibility:hidden;padding:${e("top")} ${e("right")} ${e("bottom")} ${e("left")}`;
+  document.body.appendChild(d);
+  const c = getComputedStyle(d), n = (v) => Math.round(parseFloat(v) || 0);
+  const r = { haut: n(c.paddingTop), droite: n(c.paddingRight), bas: n(c.paddingBottom), gauche: n(c.paddingLeft) };
+  d.remove();
+  return r;
+};
+
+/* L'app en plein écran. La carte touchée s'agrandit jusqu'aux bords ; à la fermeture, elle reprend sa place.
+   Le bouton de sortie ci-dessous n'est là que le temps du chargement : ensuite l'app affiche le sien. */
+function AppOuverte({ a, depuis, retour = "Apps", onFermer }) {
+  const boite = useRef(null), cadre = useRef(null), fini = useRef(false);
+  const [pret, setPret] = useState(false);
+  const [adresse] = useState(() => `/apps/${a.id}/index.html?edngo=1&${new URLSearchParams({ retour, ...margesEcran() })}`);
+  const calme = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const bords = () => {
+    const r = depuis, W = window.innerWidth, H = window.innerHeight;
+    return r ? `inset(${Math.max(0, r.top)}px ${Math.max(0, W - r.right)}px ${Math.max(0, H - r.bottom)}px ${Math.max(0, r.left)}px round 20px)` : "inset(12% 8% 12% 8% round 20px)";
+  };
+  const fermer = () => {
+    if (fini.current) return;
+    fini.current = true;
+    const b = boite.current;
+    if (!b || !b.animate) return onFermer();
+    const an = b.animate(calme() ? [{ opacity: 1 }, { opacity: 0 }] : [{ clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }, { clipPath: bords(), opacity: 1, offset: 0.7 }, { clipPath: bords(), opacity: 0 }],
+      { duration: calme() ? 120 : 330, easing: "cubic-bezier(0.3, 0, 0.2, 1)", fill: "forwards" });
+    an.onfinish = onFermer;
+  };
+  useEffect(() => {
+    const b = boite.current, avant = document.activeElement, racine = document.documentElement, deborde = racine.style.overflow;
+    const teinte = document.querySelector('meta[name="theme-color"]'), teinteAvant = teinte && teinte.content;
+    racine.style.overflow = "hidden";
+    if (teinte) teinte.content = a.fond;
+    if (b.animate) b.animate(calme() ? [{ opacity: 0 }, { opacity: 1 }] : [{ clipPath: bords() }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
+      { duration: calme() ? 120 : 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    const recu = (e) => {
+      if (e.origin !== window.location.origin || !cadre.current || e.source !== cadre.current.contentWindow || !e.data) return;
+      if (e.data.edngo === "pret") { setPret(true); cadre.current.focus(); }
+      if (e.data.edngo === "fermer") fermer();
+    };
+    const touche = (e) => { if (e.key === "Escape") { e.stopPropagation(); fermer(); } };
+    // le geste « retour » du téléphone ferme l'app au lieu de quitter EDN Go
+    const recule = () => { fini.current = true; onFermer(); };
+    window.history.pushState({ app: a.id }, "");
+    const tourne = () => { if (cadre.current && cadre.current.contentWindow) cadre.current.contentWindow.postMessage({ edngo: "marges", ...margesEcran() }, window.location.origin); };
+    window.addEventListener("message", recu); window.addEventListener("keydown", touche, true); window.addEventListener("resize", tourne); window.addEventListener("popstate", recule);
+    return () => {
+      window.removeEventListener("message", recu); window.removeEventListener("keydown", touche, true); window.removeEventListener("resize", tourne); window.removeEventListener("popstate", recule);
+      if (window.history.state && window.history.state.app === a.id) window.history.back();
+      racine.style.overflow = deborde;
+      if (teinte) teinte.content = teinteAvant;
+      if (avant && avant.isConnected) avant.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <div ref={boite} role="dialog" aria-modal="true" aria-label={a.titre} style={{ position: "fixed", inset: 0, zIndex: 90, background: a.fond }}>
+      <iframe ref={cadre} src={adresse} title={a.titre} allow="autoplay; fullscreen; screen-wake-lock"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, display: "block", background: a.fond }} />
+      {!pret && (
+        <button onClick={fermer} className="quitte-app fixe" aria-label={`Fermer et revenir : ${retour}`}><Ic n="back" s={18} w={2.2} />{retour}</button>
+      )}
     </div>
   );
 }
