@@ -71,5 +71,5 @@
   let av = performance.now(), lent = 0, vu = 0; const image = dt => { L.image(dt); S.pas(dt); S.dessine(dt, etat === 'film' && L.joue && !doigts.size); if (etat === 'film') L.apres(); else if (etat === 'jeu') J.apres(); };
   window.__pret = true; window.__etat = () => etat; window.__image = image; window.__jeu = jeu; window.__film = (c, b, t) => { J.ferme(); etat = 'film'; $('accueil').hidden = true; const r = L.essai(c, b, t); S.dessine(0, false); L.apres(); return r; };
   if (TEST) { image(.016); return; }
-  const tour = n => { requestAnimationFrame(tour); if (document.hidden || (EDN && EDN.sort)) { av = n; return; } const br = n - av; av = n; image(Math.min(.06, br / 1000)); vu++; if (vu > 40) { lent = lent * .95 + br * .05; if (lent > 38 && qual > .55) { qual *= .85; mesure(); vu = 0; lent = 0; } } }; requestAnimationFrame(tour);
+  const tour = n => { requestAnimationFrame(tour); if (document.hidden || (EDN && EDN.sort)) { av = n; return; } const br = n - av; av = n; image(Math.min(.06, br / 1000)); vu++; if (vu > 40) { lent = lent * .95 + br * .05; if (lent > 38 && qual > .55) { qual *= .85; mesure(); S.dessine(0, false); vu = 0; lent = 0; } } }; requestAnimationFrame(tour);
 })();

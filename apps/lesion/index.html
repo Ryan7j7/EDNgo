@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Où est la lésion ?</title>
+<meta name="description" content="Film 3D commenté et jeux pour trouver l’endroit touché dans le système nerveux, pour réviser l’EDN.">
+<meta name="theme-color" content="#04070d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eef3fb;--doux:#aab6ca;--trait:rgba(255,255,255,.14);--fond:#04070d;--pan:#0c1321;--pan2:#162036;--acc:#8fd0ff;--sang:#d8262f;--bon:#5fd6a0;--mal:#ff7a6e;--hs:max(env(safe-area-inset-top,0px),var(--edn-haut,0px));--bs:max(env(safe-area-inset-bottom,0px),var(--edn-bas,0px));--gs:max(env(safe-area-inset-left,0px),var(--edn-gauche,0px));--ds:max(env(safe-area-inset-right,0px),var(--edn-droite,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--ink);font:16px/1.45 "IBM Plex Sans",system-ui,-apple-system,sans-serif;overflow:hidden;position:fixed;inset:0;user-select:none;-webkit-user-select:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation;text-align:inherit}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+
+/* scène */
+#scene{position:absolute;inset:0;touch-action:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+#traits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#traits path{stroke:rgba(255,255,255,.6);stroke-width:1.2;fill:none}
+#traits circle{stroke:#fff;stroke-width:1.5}
+#traits g{opacity:0;transition:opacity .4s}
+#traits g.on{opacity:1}
+#etiq{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;left:0;top:0;max-width:min(250px,60vw);padding:5px 9px 6px;border-radius:7px;background:rgba(6,10,18,.78);border:1px solid rgba(255,255,255,.17);font:600 15px/1.2 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;opacity:0;transition:opacity .4s;display:flex;gap:7px;align-items:flex-start;will-change:transform}
+.lab i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:4px}
+.lab.on{opacity:1}
+.lab.rep{background:none;border:0;padding:0;font-size:15px;color:#cfdaec;text-shadow:0 1px 6px #000}
+.lab.rep i{display:none}
+.lab.cite{background:#eef3fb;color:#0b1220;border-color:#fff;font:500 15px/1.25 "IBM Plex Sans",sans-serif;border-radius:12px;max-width:min(190px,44vw)}
+.lab.sur{padding:2px 7px 3px;border-radius:6px;border:0;background:rgba(6,10,18,.7);font-size:14px;white-space:nowrap;max-width:none}
+.lab.sur i{width:8px;height:8px;margin-top:5px}
+.lab.num{font-size:22px;padding:3px 11px 4px;border-radius:9px}
+.lab.num i{display:none}
+#voile{position:absolute;inset:0;background:var(--fond);opacity:0;transition:opacity .35s;pointer-events:none}
+#voile.on{opacity:1}
+
+/* pense-bête affiché pendant le film */
+#memo{position:absolute;left:0;right:0;padding:0 18px;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s;text-align:center;text-wrap:balance}
+#memo.on{opacity:1;transform:none}
+#memo .gros{font-weight:700;font-size:clamp(26px,7.4vw,44px);line-height:1.08;letter-spacing:-.01em;text-shadow:0 2px 18px rgba(0,0,0,.85),0 0 2px #000}
+#memo .petit{margin-top:5px;font-size:15.5px;color:#d5deec;text-shadow:0 1px 8px #000}
+#memo .lettres{display:flex;justify-content:center;gap:clamp(14px,5vw,34px)}
+#memo .lettres div{opacity:.16;transition:opacity .35s}
+#memo .lettres div.on{opacity:1}
+#memo .lettres b{display:block;font-size:clamp(52px,15vw,88px);line-height:.95;font-weight:700;text-shadow:0 3px 22px rgba(0,0,0,.7)}
+#memo .lettres span{font:600 15px/1.2 "IBM Plex Sans Condensed",sans-serif;text-shadow:0 1px 6px #000}
+#memo .une{display:inline-flex;align-items:center;gap:14px;text-align:left}
+#memo .une b{font-size:clamp(52px,15vw,84px);line-height:.9;font-weight:700;text-shadow:0 3px 22px rgba(0,0,0,.7)}
+#memo .une span{font-weight:600;font-size:clamp(20px,5.4vw,28px);line-height:1.1;text-shadow:0 2px 14px #000}
+#memo .col{display:inline-flex;flex-direction:column;gap:4px;text-align:left;background:rgba(6,10,18,.66);border-radius:14px;padding:9px 16px 10px 13px}
+#memo .col div{display:flex;align-items:baseline;gap:11px;opacity:.2;transition:opacity .35s}
+#memo .col div.on{opacity:1}
+#memo .col b{flex:none;width:var(--l);font-size:clamp(23px,6.2vw,32px);line-height:1.06;font-weight:700;color:#ffe27a;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px #000}
+#memo .col span{font-weight:600;font-size:16.5px;line-height:1.15;text-shadow:0 1px 8px #000,0 0 2px #000}
+#liste{position:absolute;pointer-events:none;display:flex;flex-direction:column;gap:9px}
+#liste div{opacity:0;transform:translateX(-8px);transition:opacity .4s,transform .4s;padding-left:12px;border-left:4px solid var(--c)}
+#liste div.on{opacity:1;transform:none}
+#liste b{display:block;font-weight:600;font-size:15px;line-height:1.2;color:#dbe4f1;text-shadow:0 1px 6px #000}
+#liste span{display:block;font-weight:700;font-size:18px;line-height:1.2;color:#fff;text-shadow:0 1px 8px #000}
+.lab.val{padding:4px 10px 5px;border-radius:999px;font-size:15px;border:0}
+.lab.val.bon{background:#d9f6ec;color:#07332a}
+.lab.val.mal{background:#ff5a4e;color:#fff}
+button.lab{pointer-events:auto;min-height:34px;align-items:center;cursor:pointer}
+.lab.ou{background:rgba(238,243,251,.94);color:#0b1220;border-color:#fff;border-radius:999px;padding:6px 12px 7px;font-size:14.5px;line-height:1.1}
+.lab.ou.choisi{background:#ff5a4e;border-color:#ff5a4e;color:#fff}
+@media (max-width:350px){.lab.ou{font-size:13px;padding:5px 9px 6px}}
+</style>
+</head>
+<body>
+<div id="scene">
+  <canvas id="gl" aria-label="Patient en 3D. Fais glisser pour tourner, pince pour zoomer."></canvas>
+  <svg id="traits" aria-hidden="true"></svg>
+  <div id="etiq"></div>
+  <div id="memo" aria-live="polite"></div>
+  <div id="liste"></div>
+  <div id="voile"></div>
+</div>
+
+<style>
+/* film */
+#fHaut{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--hs)) calc(14px + var(--ds)) 0 calc(14px + var(--gs));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#prog{display:flex;gap:4px;pointer-events:auto}
+#prog button{flex:1;height:24px;position:relative}
+#prog button::before{content:"";position:absolute;left:0;right:0;top:10px;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+#prog span{position:absolute;left:0;top:10px;height:4px;border-radius:2px;background:#fff;width:0}
+#fTitre{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;text-shadow:0 1px 6px #000}
+#fTitre button{pointer-events:auto;width:40px;height:40px;margin:-4px 0 -4px -8px;display:grid;place-items:center;border-radius:50%}
+#carton{position:absolute;left:0;right:0;top:26%;text-align:center;padding:0 24px;opacity:0;transition:opacity .5s;pointer-events:none}
+#carton.on{opacity:1}
+#carton h2{font-size:clamp(30px,8.4vw,54px);line-height:1.06;font-weight:700;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 2px 26px #000,0 0 3px #000}
+#fBas{position:absolute;left:0;right:0;bottom:0;padding:26px calc(14px + var(--ds)) calc(12px + var(--bs)) calc(14px + var(--gs));background:linear-gradient(180deg,transparent,rgba(4,7,13,.84) 34%);display:flex;flex-direction:column;gap:12px;pointer-events:none}
+#fBas>*{pointer-events:auto}
+#sous{min-height:73px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:17.5px;line-height:1.36;font-weight:500;text-wrap:balance;max-width:680px;margin:0 auto;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.8);pointer-events:none}
+#fCtl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;max-width:620px;width:100%;margin:0 auto}
+#fCtl>div{display:flex;gap:6px;align-items:center}
+#fCtl>div:last-child{justify-content:flex-end}
+.rond{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(20,30,50,.72);border:1px solid var(--trait)}
+.rond.jouer{width:62px;height:62px;background:#fff;color:#0a1220;border-color:#fff}
+.rond.jouer svg{fill:currentColor;stroke:none;width:28px;height:28px}
+@media (min-width:700px){#sous{min-height:50px}}
+@media (max-height:460px){#sous{min-height:24px;font-size:15.5px}.rond{width:40px;height:40px}.rond.jouer{width:48px;height:48px}#fBas{gap:6px;padding-top:12px}#carton{top:18%}}
+</style>
+<div id="film" hidden>
+  <div id="fHaut">
+    <div id="prog" role="group" aria-label="Parties du film"></div>
+    <div id="fTitre"><button id="fFin" aria-label="Retour à l'accueil"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span></span></div>
+  </div>
+  <div id="carton" aria-live="polite"><h2></h2></div>
+  <div id="fBas">
+    <div id="sous"></div>
+    <div id="fCtl">
+      <div>
+        <button class="rond" id="fListe" aria-label="Choisir une partie"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+        <button class="rond" id="fAv" aria-label="Phrase précédente"><svg class="ic" viewBox="0 0 24 24"><path d="M19 6 10 12l9 6zM6 6v12"/></svg></button>
+      </div>
+      <button class="rond jouer" id="fJoue" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><path id="fIc" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+      <div>
+        <button class="rond" id="fAp" aria-label="Phrase suivante"><svg class="ic" viewBox="0 0 24 24"><path d="m5 6 9 6-9 6zM18 6v12"/></svg></button>
+        <button class="rond" id="fReg" aria-label="Vitesse et sous-titres"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+/* jeu */
+#jeu{position:absolute;inset:0;pointer-events:none}
+#jeu>*{pointer-events:auto}
+#jHaut{position:absolute;left:0;right:0;top:0;padding:calc(8px + var(--hs)) calc(14px + var(--ds)) 0 calc(8px + var(--gs));display:flex;align-items:center;gap:4px;pointer-events:none!important}
+#jHaut>*{pointer-events:auto}
+#jHaut h2{flex:1;font-size:17px;font-weight:600;text-shadow:0 1px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#jRet{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+#jScore{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:#dbe4f1;text-shadow:0 1px 6px #000;padding:0 4px}
+#jNiv{min-height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--trait);background:rgba(12,19,33,.72);font-size:14.5px;font-weight:500}
+#vues{position:absolute;left:0;right:0;display:flex;gap:6px;padding:0 calc(12px + var(--ds)) 0 calc(12px + var(--gs));justify-content:center;pointer-events:none!important;transition:bottom .3s}
+#vues>*{pointer-events:auto}
+#vues button{min-height:38px;padding:0 11px;white-space:nowrap;border-radius:999px;background:rgba(12,19,33,.78);border:1px solid var(--trait);font:600 14.5px/1 "IBM Plex Sans Condensed",sans-serif;color:#dbe4f1}
+#vues.six{gap:4px;padding:0 8px}
+#vues.six button{font-size:13.8px;padding:0 6px;flex:1 1 auto;text-align:center;max-width:84px}
+#vues button[aria-pressed="true"]{background:#eef3fb;color:#0a1220;border-color:#fff}
+#pan{position:absolute;left:0;right:0;bottom:0;background:var(--pan);border-top:1px solid var(--trait);border-radius:18px 18px 0 0;padding:16px calc(16px + var(--ds)) calc(14px + var(--bs)) calc(16px + var(--gs));max-height:58%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#pan .in{max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+#pan h3{font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.005em;text-wrap:balance}
+#pan .ss{color:var(--doux);font-size:15.5px}
+#pan p.tx{font-size:17px;line-height:1.46}
+.rang{display:flex;gap:8px;flex-wrap:wrap}
+.rang.colle{position:sticky;bottom:calc(-14px - var(--bs));margin:0 -4px calc(-14px - var(--bs));padding:10px 4px calc(14px + var(--bs));background:linear-gradient(180deg,rgba(12,19,33,0),var(--pan) 26%)}
+.bt{min-height:48px;padding:0 18px;border-radius:12px;background:var(--pan2);border:1px solid var(--trait);font-weight:600;font-size:16px;text-align:center;flex:1 1 auto}
+.bt.pri{background:#fff;color:#0a1220;border-color:#fff}
+.bt.sang{background:var(--sang);color:#fff;border-color:#ef4b53}
+.bt:disabled{opacity:.45;cursor:default}
+.choix{display:flex;flex-direction:column;gap:7px}
+.choix button{display:flex;gap:11px;align-items:flex-start;width:100%;min-height:48px;padding:12px 13px;border-radius:12px;background:var(--pan2);border:1.5px solid transparent;font-size:16px;line-height:1.32}
+.choix button>i{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid #7888a5;margin-top:1px;display:grid;place-items:center}
+.choix button>i svg{width:14px;height:14px;stroke-width:3.4;opacity:0}
+.choix button[aria-pressed="true"]{border-color:#fff;background:#22304f}
+.choix button[aria-pressed="true"]>i{background:#fff;border-color:#fff;color:#0a1220}
+.choix button[aria-pressed="true"]>i svg{opacity:1}
+.res{display:flex;flex-direction:column;gap:1px;border-radius:12px;overflow:hidden}
+.res>div{display:flex;gap:11px;padding:10px 12px;background:var(--pan2);font-size:15.5px;line-height:1.35}
+.res svg{flex:none;width:20px;height:20px;margin-top:1px;stroke-width:2.6}
+.res .ok svg{color:var(--bon)}
+.res .rate svg{color:#ffcf5c}
+.res .faux svg{color:var(--mal)}
+.res small{display:block;font-size:14.5px;color:var(--doux);margin-top:2px}
+.res>div>div{flex:1}
+.res b{font-weight:600}
+.rg{flex:none;align-self:flex-start;font:600 12.5px/1 "IBM Plex Sans Condensed",sans-serif;padding:4px 7px 5px;border-radius:6px;white-space:nowrap;border:1px solid currentColor}
+.rg.rA{color:#fff}.rg.rB{color:#8fc4ff}.rg.rC{color:#7fe0a8}
+.niv{display:flex;width:100%;gap:14px;align-items:flex-start;padding:15px 14px;border-radius:14px;background:var(--pan2);border:1.5px solid transparent;margin-top:9px}
+.niv i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #7888a5;display:grid;place-items:center;margin-top:1px}
+.niv i svg{width:15px;height:15px;stroke-width:3.2;opacity:0}
+.niv b{display:block;font-size:18px;line-height:1.25;font-weight:600}
+.niv small{display:block;font-size:15.5px;line-height:1.35;color:var(--doux);margin-top:2px}
+.niv[aria-pressed="true"]{border-color:#fff}
+.niv[aria-pressed="true"] i{background:#fff;border-color:#fff;color:#0a1220}
+.niv[aria-pressed="true"] i svg{opacity:1}
+.fort{font-size:19px;font-weight:600;line-height:1.35;margin-bottom:12px}
+.res .tete{background:var(--pan2);padding:9px 12px 0;font-size:14px;color:var(--doux);margin-bottom:-1px}
+.res>div:first-child{padding-top:11px}
+.duo2{display:flex;gap:14px;align-items:center}
+.duo2 .irm{width:132px}
+.truc{background:#26220f;border-radius:12px;padding:12px 14px;color:#ffedb0;font-size:16px;line-height:1.4}
+.truc b{display:block;color:#ffe27a;font-weight:700;font-size:14.5px;margin-bottom:2px}
+/* examen */
+.outils{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:0 -8px}
+.outils button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:12px;color:#dbe4f1;position:relative}
+.outils button svg{width:24px;height:24px;stroke-width:1.8}
+.outils button span{font:600 12.5px/1 "IBM Plex Sans Condensed",sans-serif}
+.outils button[aria-pressed="true"]{background:#fff;color:#0a1220}
+.outils button.bon::after,.outils button.mal::after{content:"";position:absolute;top:5px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--bon);box-shadow:0 0 0 2px var(--pan)}
+.outils button.mal::after{background:#ff5a4e}
+.puces{display:flex;flex-wrap:wrap;gap:6px}
+.pc{min-height:38px;padding:0 12px;border-radius:999px;background:var(--pan2);border:1.5px solid var(--trait);font:600 15px/1.1 "IBM Plex Sans Condensed",sans-serif;color:#eef3fb}
+.pc.bon{border-color:#3f8f73;color:#a9ecd0}
+.pc.mal{border-color:#ff5a4e;color:#ffb3ab}
+.pc[aria-pressed="true"]{background:#fff;border-color:#fff;color:#0a1220}
+.dit{border-radius:12px;background:var(--pan2);padding:9px 13px;font-size:16.5px;line-height:1.36;border-left:4px solid #64738f;min-height:64px;display:flex;flex-direction:column;justify-content:center}
+.dit.aide{background:none;border-left-color:transparent;padding:0;font-size:15.5px;color:var(--doux);min-height:44px}
+.dit b{font-weight:600}
+.dit.bon{border-left-color:var(--bon)}
+.dit.mal{border-left-color:#ff5a4e}
+.dit small{display:block;font-size:14.5px;color:var(--doux);margin-top:2px}
+.reg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.reg button{min-height:46px;padding:4px 6px;border-radius:12px;background:var(--pan2);border:1.5px solid var(--trait);font:600 15px/1.15 "IBM Plex Sans Condensed",sans-serif;text-align:center}
+.reg button[aria-pressed="true"]{background:#fff;border-color:#fff;color:#0a1220}
+.cr{display:flex;flex-direction:column;gap:5px;font-size:15.5px;line-height:1.38}
+.cr p{padding-left:13px;position:relative}
+.cr p::before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:#ff5a4e}
+.cr p.ok{color:var(--doux)}
+.cr p.ok::before{background:var(--bon)}
+.tit{display:flex;gap:12px;justify-content:space-between}
+.tit h3{flex:1}
+.tit .rg{margin-top:2px}
+.fi{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:16px;line-height:1.35}
+.fi dt{color:var(--doux)}
+.fi dd{margin:0;font-weight:500}
+#pan .seg button{min-height:42px;font-size:15.5px;font-weight:500}
+#pan .seg button[aria-pressed="true"]{font-weight:600}
+.lig small.vo,.lig small.vx{margin-left:7px}
+.leg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--doux)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:10px;height:10px;border-radius:50%}
+.pts{display:flex;gap:5px}
+.pts i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.17)}
+.pts i.o{background:var(--bon)}.pts i.d{background:#ffcf5c}.pts i.x{background:var(--mal)}.pts i.c{background:#fff}
+@media (max-height:720px),(max-width:360px){#pan{padding-top:12px}#pan .in{gap:9px}.outils button{padding:6px 0 5px}.outils button svg{width:22px;height:22px}.pc{min-height:35px;padding:0 9px;font-size:14px}.puces{gap:5px}#pan .seg button{min-height:37px}.bt{min-height:44px}.dit{font-size:15.5px;min-height:58px;padding:7px 12px}.dit small{font-size:14px}.reg button{min-height:41px}#pan{max-height:62%}}
+@media (max-width:350px){#vues{gap:4px;padding:0 6px}#vues button{font-size:13px;padding:0 8px}#jNiv{font-size:13px;padding:0 9px}#jHaut h2{font-size:15.5px}}
+@media (min-width:860px){
+  #pan{left:auto;right:calc(18px + var(--ds));bottom:calc(18px + var(--bs));width:400px;border:1px solid var(--trait);border-radius:18px;max-height:calc(100% - 100px)}
+  #vues{right:436px}
+}
+@media (max-height:460px) and (max-width:859px){.outils{margin:0 -12px;gap:1px}.outils button span{font-size:10.8px;letter-spacing:-.02em}#pan{left:auto;right:0;top:0;bottom:0;width:46%;max-height:none;border-radius:0;border-left:1px solid var(--trait);border-top:0;padding-top:calc(12px + var(--hs))}#vues{right:46%}#jHaut{right:46%}}
+</style>
+<div id="jeu" hidden>
+  <div id="jHaut"><button id="jRet" aria-label="Retour à l'accueil"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><span id="jScore"></span><button id="jNiv"></button></div>
+  <div id="vues" role="group" aria-label="Changer de vue"></div>
+  <div id="pan"><div class="in" aria-live="polite"></div></div>
+</div>
+
+<style>
+/* accueil */
+#accueil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:calc(26px + var(--hs)) calc(20px + var(--ds)) calc(20px + var(--bs)) calc(20px + var(--gs));pointer-events:none}
+#accueil>div{width:100%;max-width:600px;margin:0 auto}
+h1{font-size:clamp(40px,11.6vw,72px);line-height:.96;letter-spacing:-.025em;font-weight:700;text-wrap:balance;text-shadow:0 2px 30px rgba(4,7,13,.9)}
+#aBas{display:flex;flex-direction:column;gap:9px;pointer-events:auto}
+#aBas button{border-radius:14px;padding:13px 16px;min-height:60px;background:rgba(17,26,44,.86);border:1px solid var(--trait);display:flex;align-items:center;justify-content:space-between;gap:14px}
+#aBas button b{display:block;font-weight:600;font-size:18px;line-height:1.2}
+#aBas button span span{display:block;font-size:15px;color:var(--doux);line-height:1.3;margin-top:1px}
+#aBas button em{font-style:normal;font-size:14.5px;font-weight:600;color:#dbe4f1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#aBas button.pri{background:#fff;color:#0a1220;border-color:#fff}
+#aBas button.pri span span,#aBas button.pri em{color:#46536b}
+#aBas .duo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#aBas .duo button{padding:11px 14px 12px;align-items:flex-start;flex-direction:column;justify-content:center;gap:0;min-height:62px}
+#aBas .duo b{font-size:16.5px;letter-spacing:-.01em}
+#aBas .duo span{font-size:14.5px;color:var(--doux);line-height:1.3;margin-top:1px}
+#aBas .aNiv{background:rgba(17,26,44,.86);border:1px solid var(--trait);border-radius:16px;padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#aBas .aNiv button{min-height:44px;padding:0;justify-content:center;border:0;background:none;border-radius:12px;font-weight:600;font-size:16.5px;color:#dbe4f1}
+#aBas .aNiv button[aria-pressed="true"]{background:#fff;color:#0a1220}
+#aDit{font-size:15px;line-height:1.35;color:#cfdaec;text-align:center;text-wrap:balance;margin:-1px 0 3px;text-shadow:0 1px 6px #000}
+#aBas .seul{min-height:48px;padding:0 16px;justify-content:center;font-weight:600;font-size:16px}
+#charge{pointer-events:auto}
+#charge div{height:5px;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden;margin-bottom:10px}
+#charge i{display:block;height:100%;width:3%;background:#fff;transition:width .25s}
+#charge p{font-size:15.5px;color:var(--doux)}
+@media (max-height:700px) and (min-height:461px){h1{font-size:36px}#aBas{gap:7px}#aBas button{min-height:54px;padding:9px 14px}#aBas .duo{gap:7px}#aBas .duo button{min-height:54px;padding:7px 13px 8px}#aBas .seul{min-height:44px}}
+@media (max-height:460px){#accueil{flex-direction:row;align-items:flex-end;gap:20px;padding-top:calc(12px + var(--hs));padding-bottom:calc(12px + var(--bs))}#accueil>div{max-width:none}h1{font-size:38px}#aBas{gap:5px}#aBas button{min-height:44px;padding:5px 14px}#aBas .duo{gap:5px}#aBas .duo button{min-height:46px;padding:4px 12px}#aBas .seul{min-height:38px}#aBas .aNiv button{min-height:36px}#aDit{display:none}}
+@media (min-width:860px) and (min-height:461px){#accueil{padding:56px 64px}#accueil>div{margin:0;max-width:430px}}
+/* dans EDN Go : le bouton de sortie en haut, puis le titre sur une ligne pour laisser la place au cerveau */
+@media (min-height:461px){#accueil.edn{padding-top:calc(61px + var(--hs))}}
+@media (max-height:620px) and (min-height:461px) and (max-width:859px){#aDit,#aBas .duo span,#aBas button.pri span span{display:none}#aBas button{min-height:48px}#aBas .duo button{min-height:46px}}
+@media (max-width:380px){#aBas .duo b{font-size:15px;letter-spacing:-.02em}}
+@media (max-width:859px) and (min-height:461px){#accueil{isolation:isolate}#accueil::after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,rgba(4,7,13,0),rgba(4,7,13,.66) 34%);z-index:-1}}
+@media (max-width:859px) and (min-height:461px){#accueil.edn h1{font-size:min(8.6vw,58px);line-height:1.05;white-space:nowrap}}
+@media (min-width:860px) and (min-height:461px){#accueil.edn{padding-top:92px}}
+</style>
+<main id="accueil">
+  <div><h1>Où est la lésion ?</h1></div>
+  <div id="aBas">
+    <div id="charge"><div><i></i></div><p>Préparation du patient…</p></div>
+    <div id="aMenu" hidden style="display:contents">
+      <div class="aNiv" role="group" aria-label="Niveau"><button data-n="1">Simple</button><button data-n="2">Difficile</button></div>
+      <p id="aDit"></p>
+      <button class="pri" id="aFilm"><span><b>Regarder le film</b><span></span></span><em></em></button>
+      <div class="duo">
+        <button id="aTrouve"><b>Examine le patient</b><span></span></button>
+        <button id="aBouche"><b>Abîme un endroit</b><span></span></button>
+        <button id="aZones"><b>Les repères</b><span></span></button>
+        <button id="aLibre"><b>Explorer</b><span>Racines et nerfs</span></button>
+      </div>
+      <button class="seul" id="aTrucs">Pense-bêtes</button>
+    </div>
+  </div>
+</main>
+
+<style>
+/* feuilles */
+.feuille{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--pan);border-top:1px solid var(--trait);border-radius:20px 20px 0 0;padding:16px calc(18px + var(--ds)) calc(22px + var(--bs)) calc(18px + var(--gs));transform:translateY(103%);transition:transform .34s cubic-bezier(.2,.8,.2,1),visibility 0s .34s;visibility:hidden}
+.feuille.on{transform:none;visibility:visible;transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+.feuille .in{max-width:620px;margin:0 auto}
+.feuille header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:sticky;top:-16px;background:var(--pan);padding:10px 0 8px;z-index:1}
+.feuille h2{font-size:22px;font-weight:700}
+.feuille h3{font-size:16px;font-weight:600;color:var(--doux);margin:20px 0 4px}
+.fermer{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pan2)}
+.lig{display:flex;width:100%;gap:14px;padding:13px 2px;border-top:1px solid var(--trait);align-items:center;font-size:17px;justify-content:space-between;text-align:left}
+.lig.cours{font-weight:700}
+.lig .pas{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:1px}
+.lig small.vo,.lig small.vd,.lig small.vx{white-space:normal;text-align:right}
+.lig small.vo{color:var(--bon)}.lig small.vd{color:#ffcf5c}.lig small.vx{color:var(--mal)}
+.lig small{color:var(--doux);font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+.gd{display:flex;gap:6px;flex:none}
+.gd button{min-width:44px;height:40px;padding:0 12px;border-radius:10px;background:var(--pan2);border:1px solid var(--trait);font-weight:600;font-size:15px;text-align:center}
+.tab{border-radius:14px;overflow:hidden;background:var(--pan2);margin-top:6px}
+.tab button{display:grid;grid-template-columns:minmax(129px,36%) 1fr;gap:10px;width:100%;padding:11px 13px;align-items:start;font-size:15.5px;line-height:1.35}
+.tab button+button{border-top:1px solid var(--trait)}
+#lTrucs .tab button{grid-template-columns:40px 1fr}
+.tab b{font-weight:600;display:flex;gap:9px;font-size:15.5px}
+.tab b i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5.5px}
+.tab span{color:#d3dcea}
+.tr{padding:12px 2px;border-top:1px solid var(--trait);display:flex;gap:12px;justify-content:space-between;align-items:center}
+.tr b{display:block;font-size:17.5px;line-height:1.25;font-weight:600;color:#ffe9a3}
+.tr p{font-size:15.5px;color:#d3dcea;margin-top:2px;line-height:1.4}
+.tr button{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pan2)}
+.regl{padding:14px 0;border-top:1px solid var(--trait)}
+.regl>span{display:block;font-weight:600;margin-bottom:9px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;min-height:46px;border-radius:12px;background:var(--pan2);border:1px solid var(--trait);text-align:center}
+.seg button[aria-pressed="true"]{background:#fff;color:#0a1220;font-weight:600}
+#lNiv .ss{color:var(--doux);font-size:15.5px;margin-top:14px}
+.cred{font-size:14px;color:var(--doux);line-height:1.5;margin-top:18px}
+.cred a{color:#cfe6ff}
+#ombre{position:absolute;inset:0;background:rgba(2,4,8,.5);opacity:0;pointer-events:none;transition:opacity .3s}
+#ombre.on{opacity:1;pointer-events:auto}
+#panne{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:var(--fond)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+</style>
+<div id="ombre"></div>
+<div class="feuille" id="shParties" role="dialog" aria-label="Parties du film"><div class="in"><header><h2>Parties du film</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lParties"></div></div></div>
+<div class="feuille" id="shRegl" role="dialog" aria-label="Réglages du film"><div class="in"><header><h2>Réglages du film</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="regl"><span id="rV">Vitesse</span><div class="seg" id="vit" role="group" aria-labelledby="rV"><button data-r="0.85">0,85×</button><button data-r="1">1×</button><button data-r="1.15">1,15×</button><button data-r="1.3">1,3×</button></div></div>
+  <div class="regl"><span id="rA">Pendant le film</span><div class="seg" role="group" aria-labelledby="rA"><button id="rSous">Sous-titres</button><button id="rSon">Voix</button></div></div></div></div>
+<div class="feuille" id="shTrucs" role="dialog" aria-label="Pense-bêtes"><div class="in"><header><h2>Pense-bêtes</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lTrucs"></div>
+  <p class="cred">Contenu médical et rangs : collège de neurologie, items 91 à 93, 95 à 98 et 101. Corps, os, muscles et cerveau : BodyParts3D, © The Database Center for Life Science, licence CC Attribution 4.0 International. Les nerfs, les racines et les zones de peau sont dessinés pour cette app, à partir des trajets classiques. Voix de synthèse : Kyutai Pocket TTS, licence CC Attribution 4.0. Les limites des zones sont simplifiées : chez un vrai patient, elles se chevauchent.</p></div></div>
+<div class="feuille" id="shLes" role="dialog" aria-label="Liste des endroits"><div class="in"><header><h2>Choisis un endroit</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lLes"></div></div></div>
+<div class="feuille" id="shNiv" role="dialog" aria-label="Niveau"><div class="in"><header><h2>Choisis ton niveau</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lNiv"></div></div></div>
+<div class="feuille" id="shBilan" role="dialog" aria-label="Bilan de la série"><div class="in"><header><h2>Bilan de la série</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lBilan"></div></div></div>
+<div id="panne" hidden><p></p></div>
+<audio id="son" preload="auto" playsinline></audio>
+<script>window.VF={"../edngo.js":"24358311","audio/p0.mp3":"88704391","audio/p1.mp3":"c8f62f26","audio/p2.mp3":"c25036f9","audio/p3.mp3":"f6eb67fe","audio/p4.mp3":"10fc96ee","audio/p5.mp3":"cc8877c3","audio/p6.mp3":"c5ae34d1","audio/p7.mp3":"21237b78","audio/p8.mp3":"d4d22197","contenu.js":"2a255625","corps.js":"34da0f84","corps.json":"d9d43f5d","examen.js":"b6279432","film.js":"f1647a0d","jeu.js":"c9c338a7","lecteur.js":"afba0105","main.js":"ea5b49ca","moteur.js":"de3c4aea","scene.js":"c4b33dd7","temps.js":"ea599d09"};window.ADR=n=>n+(VF[n]?'?v='+VF[n]:'')</script>
+<script src="../edngo.js?v=24358311"></script>
+<script src="moteur.js?v=de3c4aea"></script>
+<script src="corps.js?v=34da0f84"></script>
+<script src="scene.js?v=c4b33dd7"></script>
+<script src="contenu.js?v=2a255625"></script>
+<script src="temps.js?v=ea599d09"></script>
+<script src="examen.js?v=b6279432"></script>
+<script src="film.js?v=f1647a0d"></script>
+<script src="lecteur.js?v=afba0105"></script>
+<script src="jeu.js?v=c9c338a7"></script>
+<script src="main.js?v=ea5b49ca"></script>
+</body>
+</html>
