@@ -10,10 +10,10 @@
     ferme() { document.querySelectorAll('.feuille').forEach(f => f.classList.remove('on')); $('ombre').classList.remove('on'); if (U.avant && U.avant.isConnected) U.avant.focus({ preventScroll: true }); }
   };
   U.niveau = () => U.regl.niv === 2 ? 2 : 1; U.carnet = { u1: {}, u2: {}, b1: {}, b2: {}, l1: {}, l2: {}, ...(lit('jeu', null) || {}) };
-  U.note = (k, id, x) => { const c = U.carnet[k + U.niveau()], o = c[id] || {}; c[id] = { ...o, ...x, e: Math.max(o.e || 0, x.e || 0) }; garde('jeu', U.carnet); suivi(); };
+  U.note = (k, id, x) => { const c = U.carnet[k + U.niveau()], o = c[id] || {}; c[id] = { ...o, ...x, e: Math.max(o.e || 0, x.e || 0), ...(x.s != null ? { s: Math.max(o.s || 0, x.s) } : {}) }; garde('jeu', U.carnet); suivi(); };
   U.R = window.ECG.rythme({ fc: 70 }); document.querySelectorAll('.fermer').forEach(b => b.onclick = U.ferme); $('ombre').onclick = U.ferme;
   const EDN = window.EDNGO; if (EDN) $('accueil').classList.add('edn'); // l'app est ouverte depuis EDN Go
-  const suivi = () => { if (!EDN || !window.J) return; const r = window.J.resume(); EDN.progres(r.fait, r.total, `${r.fait} sur ${r.total} ${r.fait > 1 ? 'réussis' : 'réussi'} en mode ${window.CAS.NIV[U.niveau()].nom}`); }; // montré sur la carte de l'onglet Apps
+  const suivi = () => { if (!EDN || !window.J) return; const r = window.J.resume(); EDN.progres(r.fait, r.total, `${r.fait} sur ${r.total} ${r.fait > 1 ? 'réussis' : 'réussi'}, niveau ${window.CAS.NIV[U.niveau()].nom}`); }; // montré sur la carte de l'onglet Apps
 
   /* ---------- chargement ---------- */
   const barre = $('charge').querySelector('i'), calme = () => new Promise(r => setTimeout(r, EDN && EDN.cadre ? Math.max(0, 460 - performance.now()) : 0)); // laisse finir l'animation d'ouverture d'EDN Go avant le gros calcul
@@ -38,10 +38,10 @@
   const reprise = () => { const p = lit('film' + U.niveau(), null), k = p ? L.ordre().indexOf(p[0]) : -1; return k > 0 && k < L.ordre().length - 1 ? p[0] : -1; }; // où reprendre le film : ni la première, ni la dernière partie
   const textes = () => {
     const n = U.niveau(), r = J.resume(), k = reprise(), N = window.CAS.NIV[n]; document.querySelectorAll('.aNiv button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); $('aDit').textContent = N.dit + '.';
-    $('aUrg').querySelector('span span').textContent = r.nu ? 'La salle d’attente t’attend' : 'Un patient arrive. À toi de jouer'; $('aUrg').querySelector('em').textContent = `${r.nu} sur ${N.L.length}`; $('aFilm').querySelector('em').textContent = Math.round(L.duree() / 60) + ' min'; $('aFilm').querySelector('span span').textContent = k >= 0 ? 'Reprendre : ' + L.F[k].titre : 'De l’artère bouchée à l’ECG';
-    $('aBouche').querySelector('span').textContent = r.b || 'Devine l’ECG'; $('aLis').querySelector('span').textContent = r.l || 'Trouve ce qu’il a'; trucs(n); suivi();
+    $('aUrg').querySelector('span span').textContent = r.moy ? `Moyenne : ${String(Math.round(r.moy * 2) / 2).replace('.', ',')} sur 20` : 'De l’ECG à l’ordonnance'; $('aUrg').querySelector('em').textContent = r.nu ? `${r.nu} / ${N.L.length}` : N.L.length + ' cas'; $('aFilm').querySelector('span').textContent = k >= 0 ? 'Reprendre' : Math.round(L.duree() / 60) + ' min';
+    $('aBouche').querySelector('span').textContent = r.b || 'Une occlusion, ses dérivations'; $('aLis').querySelector('span').textContent = r.l || 'Tracé et contexte'; trucs(n); suivi();
   };
-  let nTrucs = 0; const nbs = x => x.replace(/ ([:;?!])/g, '\u00a0$1'), trucs = n => { // pense-bêtes du niveau
+  let nTrucs = 0; const nbs = x => x.replace(/ ([:;?!])/g, '\u00a0$1'), trucs = n => { // l'essentiel du niveau
     if (nTrucs === n) return; nTrucs = n; $('lTrucs').textContent = '';
     for (const g of window.ART.T) { const l = g.l.filter(x => x[3] <= n); if (!l.length) continue; const h = document.createElement('h3'); h.textContent = g.t; $('lTrucs').append(h); for (const [a, b, f] of l) { const d = document.createElement('div'); d.className = 'tr'; const x = document.createElement('div'), t = document.createElement('b'), p = document.createElement('p'); t.textContent = nbs(a); p.textContent = nbs(b); x.append(t, p); d.append(x); const k0 = f && L.F[f[0]] ? f : null; if (k0) { const k = document.createElement('button'); k.setAttribute('aria-label', 'Revoir dans le film : ' + a); k.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M8 5v14l11-7z"/></svg>'; k.onclick = () => { U.ferme(); film(f[0], f[1]); }; d.append(k); } $('lTrucs').append(d); } }
   };

@@ -124,5 +124,5 @@
   ];
   // ordre conseillé : on change de maladie à chaque patient
   const ORDRE = ['ant', 'fa', 'oap', 'rac', 'inf', 'faj', 'icb', 'im', 'peri', 'nst', 'fac', 'endo', 'ep', 'icp', 'lat', 'ia', 'diss', 'norm', 'vd', 'fai', 'fib', 'odo', 'post', 'vme', 'tres', 'avc', 'bbg', 'cho', 'diab', 'rm', 'spasme', 'flu', 'cifib', 'thy', 'acr'];
-  L.sort((a, b) => ORDRE.indexOf(a.id) - ORDRE.indexOf(b.id)); C.L = L; C.NIV = { 1: { nom: 'Simple', dit: 'Les classiques des EDN', L: L.filter(c => c.niv === 1) }, 2: { nom: 'Difficile', dit: 'Tous les cas, avec les pièges', L } };
+  L.sort((a, b) => ORDRE.indexOf(a.id) - ORDRE.indexOf(b.id)); C.L = L; C.NIV = { 1: { nom: 'Externe', dit: 'Les situations classiques, avec un indice à la demande', L: L.filter(c => c.niv === 1) }, 2: { nom: 'Interne', dit: 'Toutes les situations, en autonomie', L } };
 })();
