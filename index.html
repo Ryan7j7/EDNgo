@@ -10037,8 +10037,8 @@ const APPS = [
     college: "Neurologie", items: [340, 91, 92], fond: "#070c16", cles: "artcer-" },
   { id: "lesion", v: "2939ff3d", titre: "Où est la lésion ?", quoi: "Examine un patient en 3D et trouve l'endroit touché : cerveau, moelle, racine ou nerf.",
     college: "Neurologie", items: [91, 92, 93, 95, 96, 97, 98], fond: "#070c16", cles: "lesion-" },
-  { id: "coeur", v: "55804592", titre: "Infarctus : aux urgences", quoi: "Prends en charge un SCA de l'arrivée à la sortie, bouche une coronaire et lis l'ECG.",
-    college: "Cardiologie", items: [339, 230, 231, 235], fond: "#070c16", cles: "coeur-" },
+  { id: "coeur", v: "55804592", titre: "Le cœur aux urgences", quoi: "35 patients à prendre en charge : infarctus, FA, insuffisance cardiaque et valves.",
+    college: "Cardiologie", items: [339, 230, 231, 232, 233, 234, 235, 152, 153], fond: "#070c16", cles: "coeur-" },
 ];
 const imageApp = (a) => `/apps/${a.id}/couverture.webp?v=${a.v}`;
 const suiviApp = (a) => { try { return JSON.parse(localStorage.getItem("edngo-app-" + a.id)); } catch (e) { return null; } };

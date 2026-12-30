@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Infarctus : aux urgences</title>
-<meta name="description" content="Prends en charge une douleur thoracique aux urgences, bouche une coronaire et lis l’ECG, pour réviser l’EDN.">
+<title>Le cœur aux urgences</title>
+<meta name="description" content="Prends en charge infarctus, fibrillation atriale, insuffisance cardiaque et valves aux urgences, pour réviser l’EDN.">
 <meta name="theme-color" content="#04070d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -229,6 +229,7 @@ button.lab{pointer-events:auto;min-height:34px;align-items:center;cursor:pointer
 .fi dt{color:var(--doux)}
 .fi dd{margin:0;font-weight:500}
 #pan .seg button{min-height:42px;font-size:15.5px;font-weight:500}
+#pan .seg:has(button:nth-child(4)){gap:5px}#pan .seg:has(button:nth-child(4)) button{font-size:14.5px;padding:0 2px}
 #pan .seg button[aria-pressed="true"]{font-weight:600}
 .lig small.vo,.lig small.vx{margin-left:7px}
 .leg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--doux)}
@@ -254,7 +255,7 @@ button.lab{pointer-events:auto;min-height:34px;align-items:center;cursor:pointer
 #hud .ta b{font-size:20px;margin-top:13px}#hud .sa b{font-size:20px;margin-top:13px}
 #hud .fc{color:#5df08a}#hud .ta{color:#eef3fb}#hud .sa{color:#62d9ff}
 #hud .nb.alerte{background:#c8202a;color:#fff}
-#papier{position:absolute;left:calc(var(--gs));right:calc(var(--ds));top:calc(54px + var(--hs));bottom:var(--pb,300px);overflow:hidden;background:#fff5f1;box-shadow:0 8px 40px rgba(0,0,0,.5);animation:papier .42s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center}
+#papier{position:absolute;left:calc(var(--gs));right:calc(var(--ds));top:var(--tp,54px);bottom:var(--pb,300px);overflow:hidden;background:#fff5f1;box-shadow:0 8px 40px rgba(0,0,0,.5);animation:papier .42s cubic-bezier(.2,.8,.2,1);display:flex;align-items:center}
 #papier canvas{display:block;flex:none;touch-action:manipulation;cursor:pointer}
 @keyframes papier{from{transform:translateY(-14px);opacity:0}}
 #eclair{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .5s;pointer-events:none}
@@ -288,7 +289,7 @@ button.lab{pointer-events:auto;min-height:34px;align-items:center;cursor:pointer
 .truc p{padding-left:14px;position:relative;margin-top:5px}.truc p::before{content:"";position:absolute;left:0;top:9px;width:6px;height:6px;border-radius:50%;background:#ffe27a}
 .fil{border-left:2px solid var(--trait);margin-left:5px;padding:2px 0 2px 14px;display:flex;flex-direction:column;gap:7px;font-size:15.5px;line-height:1.35}
 .fil div{display:flex;gap:10px;position:relative}.fil div::before{content:"";position:absolute;left:-19px;top:7px;width:8px;height:8px;border-radius:50%;background:#64738f}
-.fil .bon::before{background:var(--bon)}.fil .faux::before,.fil .mal::before{background:#ff5a4e}.fil span{font-variant-numeric:tabular-nums;color:var(--doux);flex:none}.fil b{font-weight:500}
+.fil .bon::before{background:var(--bon)}.fil .faux::before{background:#ff5a4e}.fil .mal::before{background:#ffcf5c}.fil span{font-variant-numeric:tabular-nums;color:var(--doux);flex:none}.fil b{font-weight:500}
 .mini{border-radius:10px;max-width:100%}
 .ecg{border-radius:10px;overflow:hidden;margin:0 -6px}.ecg canvas{display:block;cursor:pointer}
 #scene.scopie{background:#c9cdd3}#scene.scopie::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 38%,rgba(20,24,30,.5) 100%)}
@@ -296,14 +297,176 @@ button.lab{pointer-events:auto;min-height:34px;align-items:center;cursor:pointer
 #scene.scopie .lab{background:rgba(6,10,18,.88)}
 body.clair #jHaut h2,body.clair #jHaut svg{color:#0b1220;text-shadow:none}
 @media (min-width:860px){#hud{right:calc(436px + var(--ds));max-width:640px}#papier{right:calc(436px + var(--ds));bottom:0;background:#fff5f1}}
-@media (max-height:460px) and (max-width:859px){#hud{right:calc(46% + 6px);height:62px;top:calc(48px + var(--hs))}#hud canvas{height:60px}#hud .nb b{margin-top:3px;font-size:21px}#hud .ta b,#hud .sa b{font-size:16.5px;margin-top:6px}#hud{grid-template-columns:minmax(0,1fr) 44px 66px 50px}#hud .nb{padding:6px 6px 0}#papier{right:46%;bottom:0;top:calc(48px + var(--hs))}}
+@media (max-height:460px) and (max-width:859px){#hud{right:calc(46% + 6px);height:62px;top:calc(48px + var(--hs))}#hud canvas{height:60px}#hud .nb b{margin-top:3px;font-size:21px}#hud .ta b,#hud .sa b{font-size:16.5px;margin-top:6px}#hud{grid-template-columns:minmax(0,1fr) 44px 66px 50px}#hud .nb{padding:6px 6px 0}#papier{right:46%;bottom:0}}
 @media (max-width:350px){#hud .nb{padding:7px 6px 0}#hud .nb b{font-size:22px}#hud .ta b,#hud .sa b{font-size:17px}}
 </style>
+<style>
+/* ---------- la garde : fiche du patient, réponse, onglets et tuiles ---------- */
+#jeu{--pb:0px;--fh:0px;--lp:clamp(420px,41vw,484px);--lf:276px;--red:#ff5a4e;--h:#2b6fb8;--tb:#14253d}
+[data-h="parler"]{--h:#2f78c6;--tb:#13253f}[data-h="examiner"]{--h:#17876d;--tb:#0f2e2d}[data-h="examens"]{--h:#6b56cf;--tb:#1f2148}[data-h="traiter"]{--h:#bd4a75;--tb:#2b1c36}[data-h="decider"]{--h:#43598c;--tb:#18243e}
+.pi{display:block;width:32px;height:32px;flex:none;overflow:visible}
+.pi .f{fill:var(--h)}.pi .s,.pi .p,.pi .r2{fill:none;stroke:var(--tr,#eef3fb);stroke-linecap:round;stroke-linejoin:round}.pi .s{stroke-width:1.75}.pi .p{stroke-width:2.8}
+.pi .r{fill:var(--red)}.pi .r2{stroke:var(--red);stroke-width:2.1}.pi .r3{fill:rgba(255,90,78,.35);stroke:var(--red);stroke-width:1.6;stroke-dasharray:2.6 2.6;stroke-linecap:round}
+.pi .o{fill:var(--pan);stroke:var(--tr,#eef3fb);stroke-width:1.75}.pi text{fill:var(--tr,#eef3fb);font:700 11px "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;text-anchor:middle}
+#jeu{isolation:isolate}#jeu #pan{background:rgba(12,19,33,.97)}
+/* la fiche : du papier, toujours là */
+#fiche{position:absolute;z-index:2;left:calc(14px + var(--gs));top:var(--th,140px);width:var(--lf);max-height:calc(100% - var(--th,140px) - var(--fb,18px));display:flex;flex-direction:column;background:#f4f7fc;color:#14213a;border-radius:16px;box-shadow:0 10px 34px rgba(0,3,12,.42);--tr:#14213a;overflow:hidden;text-align:left}
+#fiche .ft{display:flex;gap:11px;align-items:center;padding:13px 15px 0}
+#fiche .ft .mo{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:#dce6f7;--h:#8db7ea}
+#fiche .ft .pi{width:29px;height:29px}
+#fiche h3{font-size:17px;line-height:1.2;font-weight:700;letter-spacing:-.005em}
+#fiche .mt{display:block;font-size:14px;line-height:1.25;color:#4b5b77;margin-top:1px}
+#fiche .hi{padding:9px 15px 13px;font-size:15.5px;line-height:1.42;color:#1d2c48}
+#fiche .hi .lieu{display:block;color:#205fa8;font-weight:600;margin-bottom:2px}
+#fiche .hi .nm{display:none;font-weight:700}
+#fiche .fl{border-top:1px solid #d6dfed;padding:9px 15px 12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:7px;font-size:14.5px;line-height:1.34}
+#fiche .fl:empty{display:none}
+#fiche .tr1{display:grid;grid-template-columns:22px 1fr;gap:9px;align-items:start;--h:#c3d3ea;--tr:#33486c;border-radius:6px}
+#fiche .tr1 .pi{width:21px;height:21px;margin-top:-1px}
+#fiche .tr1.mal{--h:#ffb3ab;--tr:#9c1f18}
+#fiche .tr1.ok{--h:#b9e4d2;--tr:#1c6a51;color:#44536e}
+#fiche .tr1.don{--h:#f0b9cd;--tr:#8a2650}
+#fiche .neuf{animation:note 1.5s ease-out}
+@keyframes note{0%{background:#ffe9a8;box-shadow:0 0 0 5px #ffe9a8}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
+#fiche .ouv{display:none}
+#fiche .entree{padding:2px 15px 16px}#fiche .entree .bt{width:100%;min-height:52px;font-size:17px;background:#14213a;color:#fff;border-color:#14213a}
+/* à l'arrivée : la carte, en grand */
+#jeu[data-fiche="grande"] #fiche{left:50%;top:auto;bottom:calc(26px + var(--bs));width:min(440px,calc(100% - 24px));transform:translateX(-50%);max-height:70%}
+#jeu[data-fiche="grande"] #fiche h3{font-size:23px}#jeu[data-fiche="grande"] #fiche .mt{font-size:16px}#jeu[data-fiche="grande"] #fiche .hi{font-size:18.5px;line-height:1.46;padding:14px 20px 18px}#jeu[data-fiche="grande"] #fiche .ft{padding:19px 20px 0;gap:14px}#jeu[data-fiche="grande"] #fiche .ft .mo{width:54px;height:54px;border-radius:15px}#jeu[data-fiche="grande"] #fiche .ft .mo .pi{width:38px;height:38px}#jeu[data-fiche="grande"] #fiche .entree{padding:0 20px 20px}
+/* en bandeau : téléphone, et ECG sur tablette debout */
+#jeu[data-bande] #fiche{left:calc(8px + var(--gs));right:calc(8px + var(--ds));width:auto;border-radius:13px;max-height:calc(100% - var(--th,140px) - 12px)}
+#jeu[data-bande] #fiche .ft{padding:0;position:absolute;left:10px;top:9px}#jeu[data-bande] #fiche .ft .mo{width:38px;height:38px;border-radius:10px}#jeu[data-bande] #fiche .ft .mo .pi{width:27px;height:27px}#jeu[data-bande] #fiche .ft>div{display:none}
+#jeu[data-bande] #fiche .hi{padding:8px 42px 9px 58px;font-size:14.5px;line-height:1.32;min-height:56px;display:flex;flex-direction:column;justify-content:center}#jeu[data-bande] #fiche .hi .nm{display:inline}
+#jeu[data-bande] #fiche .fl{display:none}#jeu[data-bande] #fiche.ouverte .fl:not(:empty){display:flex}#jeu[data-bande] #fiche.ouverte{z-index:6}
+#jeu[data-bande] #fiche .ouv{display:grid;place-items:center;position:absolute;right:2px;top:7px;width:42px;height:42px;color:#14213a}#fiche .ouv svg{width:20px;height:20px;transition:transform .2s}#fiche.ouverte .ouv svg{transform:rotate(180deg)}
+#jeu[data-bande] #fiche .fl:empty~.ouv{display:none}
+/* la réponse : une bulle quand il parle, une carte quand on examine */
+#rep{position:absolute;z-index:1;left:calc(12px + var(--gs));right:calc(12px + var(--ds));bottom:calc(var(--pb) + 10px);display:flex;justify-content:center;pointer-events:none!important}
+.rp{position:relative;max-width:540px;display:flex;gap:13px;align-items:center;border-radius:18px;padding:12px 17px 13px 13px;font-size:17px;line-height:1.36;background:rgba(10,17,31,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 30px rgba(0,2,10,.45);animation:rep .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes rep{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.rp .cd{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:#22304c}.rp .cd .pi{width:32px;height:32px}
+.rp.mal .cd{--h:#c43a30;background:#4a1a1d}.rp.bon .cd{--h:#1d8a66;background:#123a30}
+.rp small{display:block;font-size:15px;line-height:1.34;color:#b9c5da;margin-top:3px}
+.rp .qui{display:block;font-size:14px;font-weight:600;color:#a9c8ee;margin:0 0 1px}
+.rp.bulle{background:#fff;color:#0f1a2e;border-color:#fff;font-size:18px;font-weight:500;padding:13px 19px 14px}
+.rp.bulle::before{content:"";position:absolute;top:-9px;left:50%;width:20px;height:12px;margin-left:-10px;background:#fff;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.rp.aide{background:rgba(10,17,31,.86);font-size:16.5px;color:#dbe4f3}.rp.aide .cd{--h:#8a6a14;background:#3a3014}
+.rp.cardio .cd{--h:#2b6fb8;background:#17315a}
+/* onglets */
+#pan.soin{display:block;overflow:hidden;padding:10px calc(12px + var(--ds)) calc(10px + var(--bs)) calc(12px + var(--gs));height:clamp(330px,49vh,430px);max-height:none}
+#pan.soin .in{height:100%;max-width:none;gap:10px}
+.onglets{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:#050913;border-radius:16px;padding:4px;flex:none}
+.onglets button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 7px;border-radius:12px;color:#c3cfe2;text-align:center;font:600 13px/1 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;transition:background-color .18s,color .18s}
+.onglets .pi{width:26px;height:26px}
+.onglets button[aria-pressed="true"]{background:var(--h);color:#fff}.onglets button[aria-pressed="true"] .pi .f{fill:rgba(255,255,255,.3)}
+.onglets button.pret{position:relative}.onglets button.pret::after{content:"";position:absolute;top:6px;right:calc(50% - 21px);width:9px;height:9px;border-radius:50%;background:#ffd45e}
+.zone{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;border-radius:16px}
+.zone::-webkit-scrollbar{display:none}
+.zone.neuve>*{animation:zone .2s ease-out}
+@keyframes zone{from{opacity:0;transform:translateY(5px)}}
+.grille{display:grid;gap:8px;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));grid-auto-rows:minmax(86px,1fr);min-height:100%}
+.tu{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:0;padding:9px 6px;border-radius:16px;background:var(--tb);color:#eef3fb;text-align:center;font:600 14.5px/1.15 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;transition:transform .14s,background-color .2s,box-shadow .2s}
+.tu .pi{width:36px;height:36px}
+.tu:active{transform:scale(.965)}
+.tu>span{display:block;text-wrap:balance;hyphens:manual;max-width:100%}
+.tu em{position:absolute;top:9px;right:10px;font-style:normal;font-weight:500;font-size:13px;line-height:1.2;color:#aab8cf}
+.tu .be{position:absolute;top:7px;right:7px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#2f3d59;color:#fff;animation:pastille .32s cubic-bezier(.3,1.6,.5,1)}
+.tu .be svg{width:14px;height:14px;stroke-width:3.2}
+@keyframes pastille{from{transform:scale(0)}}
+.tu.fait>span{color:#b7c3d8}.tu.fait .pi{opacity:.7}
+.tu.bon .be{background:#1d8a66}.tu.mal .be{background:var(--red)}.tu.moyen .be{background:#a9802a}
+.tu.plein{box-shadow:inset 0 0 0 2px #fff}
+.tu[aria-pressed="true"]{background:#fff;color:#0f1a2e;--tr:#0f1a2e}.tu[aria-pressed="true"] .pi .f{fill:#b9c9e6}
+/* familles de tuiles : une ligne par famille */
+.gts{display:flex;flex-direction:column;gap:11px;min-height:100%}
+.gt{flex:1 0 auto;display:flex;flex-direction:column;gap:6px}
+.gt>h4{margin:0 0 0 2px;font:600 14px/1.2 "IBM Plex Sans",sans-serif;color:#aab8cf}
+.gt .grille{flex:1}
+.dense .grille{gap:7px;min-height:0;grid-auto-rows:minmax(80px,1fr)}.dense>.grille{flex:1}.zone.dense{display:flex;flex-direction:column}
+.dense .tu{font-size:13px;gap:6px;padding:8px 2px;border-radius:14px}.dense>.grille .tu{padding:8px}.dense .tu .pi{width:31px;height:31px}.dense .tu em{display:none}.dense .tu .be{top:4px;right:4px;width:20px;height:20px}.dense .tu .be svg{width:13px;height:13px}
+.zone>.ss{margin:0 2px 9px}
+/* décider */
+.fentes{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.fente{display:flex;gap:10px;align-items:center;min-height:58px;padding:7px 11px;border-radius:15px;background:#0a1120;box-shadow:inset 0 0 0 1.5px #33415f;text-align:left}
+.fente .pi{width:34px;height:34px}.fente small{display:block;font-size:13.5px;line-height:1.2;color:#a9b7ce}.fente b{display:block;font:600 15.5px/1.14 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;margin-top:1px}
+.fente .vide{width:34px;height:34px;border-radius:10px;border:2px dashed #4b5b7c;flex:none;display:grid;place-items:center;color:#8494b1;font-weight:700}
+.fente[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px #fff;background:#131d33}
+.appel{flex:none;display:flex;gap:10px;align-items:center;justify-content:center;min-height:50px;border-radius:15px;background:#fff;color:#0a1220;font-weight:600;font-size:16.5px;width:100%;text-align:center}.appel .pi{width:26px;height:26px;--tr:#0a1220;--h:#9cc4f0}.appel:disabled{background:#1a2439;color:#93a2bd;cursor:default}.appel:disabled .pi{--tr:#93a2bd;--h:#2a3754}
+/* moniteur pas encore branché */
+#hud.eteint{pointer-events:auto!important;cursor:pointer;grid-template-columns:1fr;background:rgba(3,7,12,.7)}#hud.eteint>*:not(#hOff){display:none!important}
+#hOff{display:none}#hud.eteint #hOff{display:flex;align-items:center;justify-content:center;gap:12px;height:100%;width:100%;font-size:15.5px;font-weight:500;color:#b4c1d6;text-align:left}#hOff .pi{width:32px;height:32px;--h:#17826a}
+#jInd{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 13px 0 9px;border-radius:999px;background:rgba(12,19,33,.72);border:1px solid var(--trait);font-size:14.5px;font-weight:600}#jInd[hidden]{display:none}#jInd .pi{width:22px;height:22px;--h:#a8861a}
+/* choix à réponse unique, et questions : une ligne par réponse, avec son pictogramme */
+.choix.une{gap:8px}
+.choix.une button{align-items:center;gap:13px;padding:8px 15px 8px 9px;min-height:62px;border-radius:16px;font-size:16.5px;line-height:1.28;transition:background-color .2s,opacity .2s,box-shadow .2s,transform .14s}
+.choix.une button:active{transform:scale(.985)}
+.choix.une button>i{display:none}.choix.une button::after{content:"";flex:none;width:9px;height:9px;margin-left:auto;border-right:2.4px solid #7d8daa;border-top:2.4px solid #7d8daa;transform:rotate(45deg)}
+.pq{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:#0d1528;--h:#3f5fa5}.pq .pi{width:33px;height:33px}
+.choix.une button:not(:has(.pq)){padding-left:15px;min-height:54px}
+.choix.une button.non{opacity:.55;box-shadow:inset 0 0 0 1.5px rgba(255,90,78,.7);text-decoration:none}.choix.une button.non .tq{text-decoration:line-through;text-decoration-color:rgba(255,90,78,.8)}.choix.une button.non::after{display:none}
+#pan .qq{font-size:18px;font-weight:600;line-height:1.3}
+#pan.neuf .in>*{animation:zone .2s ease-out}
+/* score */
+.score{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc{display:flex;gap:10px;align-items:center;min-height:62px;padding:8px 11px;border-radius:14px;background:var(--pan2);text-align:left;font:600 15px/1.18 "IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;--h:#3b4f7d}
+.sc b{flex:none;width:33px;font:700 23px/1 "IBM Plex Sans",sans-serif}.sc span{flex:1}.sc em{font-style:normal;font-weight:600;font-size:14.5px;color:#aab8cf;white-space:nowrap}
+.sc[aria-pressed="true"]{background:#fff;color:#0f1a2e}.sc[aria-pressed="true"] em{color:#1d5fae}
+.sc.ok{box-shadow:inset 0 0 0 2.5px #3fbf90}.sc.faux{box-shadow:inset 0 0 0 2.5px var(--red)}.sc.oubli{box-shadow:inset 0 0 0 2.5px #ffcf5c}
+.total{display:flex;align-items:center;gap:9px;font-size:16px;line-height:1.25;color:var(--doux);flex:1 1 auto}.total b{font-size:38px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}.rang.colle .total{flex:none;padding:0 10px 0 4px}
+/* ordonnance : une feuille */
+#jeu #pan.feuilleo{background:rgba(247,249,253,.985);color:#14213a;border-color:#fff}
+#pan.feuilleo .ss{color:#4b5b77}#pan.feuilleo .en{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid #14213a;padding-bottom:9px}#pan.feuilleo .en small{font-size:14px;color:#4b5b77;white-space:nowrap}
+#pan.feuilleo .choix{gap:0}#pan.feuilleo .choix button{background:none;border:0;border-bottom:1px solid #d6dfed;border-radius:0;padding:12px 4px;min-height:48px;font-size:16.5px}#pan.feuilleo .choix button>i{border-color:#8393ae;border-radius:50%;width:23px;height:23px;margin-top:0}#pan.feuilleo .choix button[aria-pressed="true"]{font-weight:600}#pan.feuilleo .choix button[aria-pressed="true"]>i{background:#1d5fae;border-color:#1d5fae;color:#fff}
+#pan.feuilleo .bt{background:#fff;border-color:#c3cfe2;color:#14213a}#pan.feuilleo .bt.pri{background:#14213a;color:#fff;border-color:#14213a}
+#pan.feuilleo .rang.colle{background:linear-gradient(180deg,rgba(247,249,253,0),#f7f9fd 26%)}
+#pan.feuilleo .res{border-radius:0;gap:0}#pan.feuilleo .res>div{background:none;border-bottom:1px solid #d6dfed;padding:11px 2px}#pan.feuilleo .res small{color:#4b5b77}#pan.feuilleo .res .ok svg{color:#1d8a66}#pan.feuilleo .res .rate svg{color:#b97a06}#pan.feuilleo .res .faux svg{color:#cf2f24}
+#pan.feuilleo .truc{background:#fff3cf;color:#4a3a08}#pan.feuilleo .truc b{color:#6b5205}
+/* salle d'attente */
+.pats h4{margin:0;padding:14px 4px 7px;display:flex;gap:9px;align-items:center;font:600 15.5px/1.2 "IBM Plex Sans",sans-serif;color:#dbe4f3}.pats h4 .pi{width:26px;height:26px;--h:#2b6fb8}
+.pats .gp{border-radius:14px;overflow:hidden;background:var(--pan2)}.pats{background:none;border-radius:0;gap:0}
+/* tablette debout */
+@media (min-width:600px) and (min-height:461px){
+  #pan.soin{height:clamp(410px,44vh,580px);padding:14px 18px calc(14px + var(--bs))}#pan.soin .in{gap:12px}
+  .onglets button{flex-direction:row;justify-content:center;gap:9px;font-size:16px;padding:9px 0}.onglets .pi{width:29px;height:29px}
+  .tu{font-size:16.5px;gap:10px;border-radius:18px}.tu .pi{width:54px;height:54px}.tu em{top:11px;right:13px;font-size:14px}.tu .be{top:9px;right:9px;width:25px;height:25px}.tu .be svg{width:16px;height:16px}.grille{gap:10px}
+  .dense .grille{gap:8px;grid-auto-rows:minmax(72px,1fr)}.dense .tu{font-size:14.5px;gap:6px}.dense .tu .pi{width:36px;height:36px}
+  .fente{min-height:70px}.fente .pi,.fente .vide{width:40px;height:40px}.fente b{font-size:17px}.rp{font-size:18px}.rp.bulle{font-size:19px}
+}
+@media (min-width:600px) and (max-width:859px) and (min-height:461px){
+  .gts{gap:9px}.gt{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center}.gt>h4{margin:0;text-wrap:balance}.gt .grille{height:100%}
+  .zone[data-h="decider"] .tu{flex-direction:row;justify-content:flex-start;text-align:left;gap:9px;padding:6px 8px}.zone[data-h="decider"] .tu .pi{width:32px;height:32px}.zone[data-h="decider"] .grille{grid-auto-rows:minmax(58px,1fr)}.dense .tu .be{top:3px;right:3px}
+}
+/* tablette couchée, ordinateur : le panneau à droite, à hauteur fixe */
+@media (min-width:860px) and (min-height:461px){
+  #pan{width:var(--lp)}#pan.soin{height:min(900px,calc(100% - 32px - var(--hs) - var(--bs)));padding:14px}
+  .onglets button{flex-direction:column;gap:4px;font-size:15px;padding:8px 0 9px}.onglets .pi{width:32px;height:32px}
+  .tu{font-size:17.5px}.tu .pi{width:62px;height:62px}
+  .dense .tu{font-size:13.5px;gap:7px;padding:8px 2px}.dense .tu .pi{width:38px;height:38px}.dense>.grille .tu{font-size:15px;padding:9px;gap:9px}.dense>.grille .tu .pi{width:48px;height:48px}.dense .grille{gap:7px;grid-auto-rows:minmax(78px,1fr)}
+  #hud{right:calc(var(--lp) + 36px + var(--ds));max-width:none}#papier{right:calc(var(--lp) + 36px + var(--ds))}#vues{right:calc(var(--lp) + 36px)}
+  #rep{left:calc(var(--lf) + 28px + var(--gs));right:calc(var(--lp) + 34px + var(--ds));bottom:calc(20px + var(--bs))}
+  #hud:not(.eteint){grid-template-columns:minmax(0,1fr) 62px 98px 72px}
+  #jeu[data-fiche="grande"] #fiche{left:auto;right:calc(18px + var(--ds));bottom:auto;top:50%;width:var(--lp);transform:translateY(-50%)}
+  /* pendant l'ECG, la fiche passe au-dessus du panneau */
+  #jeu[data-fiche="droite"] #fiche{left:auto;right:calc(18px + var(--ds));width:var(--lp);top:calc(64px + var(--hs));max-height:calc(100% - var(--pb) - 100px - var(--hs))}
+  #jHaut{right:calc(var(--lp) + 22px)}#jHaut.large{right:0}
+}
+/* téléphone couché */
+@media (max-height:460px){
+  #pan.soin{height:auto;padding:calc(8px + var(--hs)) calc(10px + var(--ds)) 8px 10px}#pan.soin .in{gap:7px}.onglets button{padding:4px 0 5px;font-size:11.5px}.onglets .pi{width:21px;height:21px}.tu{font-size:13px;gap:5px;padding:6px 4px;border-radius:12px}.tu .pi{width:30px;height:30px}.tu em{top:6px;right:7px;font-size:11.5px}.grille{gap:6px;grid-auto-rows:minmax(66px,1fr)}.dense .grille{gap:6px;grid-auto-rows:minmax(66px,1fr)}.dense .tu{font-size:12.5px}.dense .tu .pi{width:26px;height:26px}
+  #jeu[data-bande] #fiche{right:calc(46% + 6px)}#rep{right:46%;bottom:8px}.rp{font-size:14.5px;padding:8px 12px 9px;border-radius:14px}.rp.bulle{font-size:15px}.rp .cd{width:36px;height:36px}.rp .cd .pi{width:26px;height:26px}.fente{min-height:48px;padding:4px 8px}.fente .pi,.fente .vide{width:28px;height:28px}.fente small{font-size:12px}.fente b{font-size:14px}.appel{min-height:42px}
+  #jeu[data-fiche="grande"] #fiche{left:27%;bottom:10px;width:50%;max-height:82%}#jeu[data-fiche="grande"] #fiche .hi{font-size:16px;padding:8px 16px 10px}#jeu[data-fiche="grande"] #fiche .ft{padding:14px 16px 0}#jeu[data-fiche="grande"] #fiche .entree{padding:0 16px 14px}
+}
+@media (max-width:599px) and (min-height:461px){.tu{font-size:14px}.rp{font-size:16.5px}.rp.bulle{font-size:17px}}
+@media (max-width:599px) and (max-height:720px) and (min-height:461px){#pan.soin{height:324px}.grille{gap:6px;grid-auto-rows:minmax(66px,1fr)}.tu{font-size:13px;gap:4px;padding:4px}.tu .pi{width:27px;height:27px}#hud{height:62px}#hud canvas{height:60px}.rp{font-size:15.5px;padding:9px 13px 10px 10px}.rp .cd{width:38px;height:38px}.rp .cd .pi{width:27px;height:27px}.rp.bulle{font-size:16px;padding:10px 15px 11px}.fente{min-height:50px}.appel{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.zone.neuve>*,#pan.neuf .in>*,.rp,.tu .be,#fiche .neuf{animation:none}}
+</style>
 <div id="jeu" hidden>
-  <div id="jHaut"><button id="jRet" aria-label="Retour à l'accueil"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="jTitre"></h2><span id="jScore"></span><button id="jSon" aria-label="Sons"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="ondes" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="muet" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="jNiv"></button></div>
-  <div id="hud" hidden aria-hidden="true"><canvas id="scope"></canvas><div class="nb fc"><small>FC</small><b id="hFc"></b></div><div class="nb ta"><small>TA</small><b id="hTa"></b></div><div class="nb sa"><small>SpO₂</small><b id="hSat"></b></div></div>
+  <div id="jHaut"><button id="jRet" aria-label="Retour à l'accueil"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="jTitre"></h2><span id="jScore"></span><button id="jInd" hidden><svg class="pi" viewBox="0 0 32 32" aria-hidden="true"><path class="f" d="M16 3.8a8.6 8.6 0 0 1 5 15.6c-.9.7-1.4 1.5-1.4 2.6h-7.2c0-1.1-.5-1.9-1.4-2.6A8.600 8.600 0 0 1 16 3.800z"/><path class="s" d="M16 3.8a8.6 8.6 0 0 1 5 15.6c-.9.7-1.4 1.5-1.4 2.6h-7.2c0-1.1-.5-1.900-1.400-2.600A8.600 8.600 0 0 1 16 3.800zM12.600 25.200h6.800M13.800 28.300h4.400"/></svg>Indice</button><button id="jSon" aria-label="Sons"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="ondes" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="muet" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button id="jNiv"></button></div>
+  <div id="hud" hidden aria-hidden="true"><canvas id="scope"></canvas><div class="nb fc"><small>FC</small><b id="hFc"></b></div><div class="nb ta"><small>TA</small><b id="hTa"></b></div><div class="nb sa"><small>SpO₂</small><b id="hSat"></b></div><div id="hOff"><svg class="pi" viewBox="0 0 32 32" aria-hidden="true"><path class="f" d="M4.500 4.500h23A1.500 1.500 0 0 1 29 6v14.500a1.500 1.500 0 0 1-1.500 1.500h-23A1.500 1.500 0 0 1 3 20.500V6a1.500 1.500 0 0 1 1.500-1.500z"/><path class="s" d="M4.500 4.500h23A1.500 1.500 0 0 1 29 6v14.500a1.500 1.500 0 0 1-1.500 1.500h-23A1.500 1.500 0 0 1 3 20.500V6a1.500 1.500 0 0 1 1.500-1.500zM7 13.500h18M16 22v5.500M10.500 27.500h11"/></svg><span>Scope éteint. Touche pour le brancher.</span></div></div>
   <div id="papier" hidden><canvas id="trace" aria-label="Électrocardiogramme. Touche une dérivation pour la marquer."></canvas></div>
   <div id="vues" role="group" aria-label="Changer de vue"></div>
+  <section id="fiche" hidden aria-label="Fiche du patient"></section>
+  <div id="rep" aria-live="polite"></div>
   <div id="pan"><div class="in" aria-live="polite"></div></div>
 </div>
 
@@ -344,7 +507,7 @@ h1{font-size:clamp(40px,11.6vw,72px);line-height:.96;letter-spacing:-.025em;font
 @media (min-width:860px) and (min-height:461px){#accueil.edn{padding-top:92px}}
 </style>
 <main id="accueil">
-  <div><h1>Infarctus : aux urgences</h1></div>
+  <div><h1>Le cœur aux urgences</h1></div>
   <div id="aBas">
     <div id="charge"><div><i></i></div><p>Préparation du patient…</p></div>
     <div id="aMenu" hidden style="display:contents">
@@ -355,7 +518,7 @@ h1{font-size:clamp(40px,11.6vw,72px);line-height:.96;letter-spacing:-.025em;font
       <div class="duo">
         <button id="aBouche"><b>Bouche une artère</b><span></span></button>
         <button id="aLis"><b>Lis l’ECG</b><span></span></button>
-        <button id="aLibre"><b>Explorer</b><span>Le cœur et l’ECG</span></button>
+        <button id="aLibre"><b>Explorer</b><span>Cœur, valves et ECG</span></button>
         <button id="aTrucs"><b>Pense-bêtes</b><span>Tout en une page</span></button>
       </div>
     </div>
@@ -367,6 +530,7 @@ h1{font-size:clamp(40px,11.6vw,72px);line-height:.96;letter-spacing:-.025em;font
 .feuille{position:absolute;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--pan);border-top:1px solid var(--trait);border-radius:20px 20px 0 0;padding:16px calc(18px + var(--ds)) calc(22px + var(--bs)) calc(18px + var(--gs));transform:translateY(103%);transition:transform .34s cubic-bezier(.2,.8,.2,1),visibility 0s .34s;visibility:hidden}
 .feuille.on{transform:none;visibility:visible;transition:transform .34s cubic-bezier(.2,.8,.2,1)}
 .feuille .in{max-width:620px;margin:0 auto}
+.feuille .rang.colle{bottom:calc(-22px - var(--bs));margin-bottom:calc(-22px - var(--bs));padding-bottom:calc(20px + var(--bs))}
 .feuille header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:sticky;top:-16px;background:var(--pan);padding:10px 0 8px;z-index:1}
 .feuille h2{font-size:22px;font-weight:700}
 .feuille h3{font-size:16px;font-weight:600;color:var(--doux);margin:20px 0 4px}
@@ -409,29 +573,32 @@ h1{font-size:clamp(40px,11.6vw,72px);line-height:.96;letter-spacing:-.025em;font
   <div class="regl"><span id="rV">Vitesse</span><div class="seg" id="vit" role="group" aria-labelledby="rV"><button data-r="0.85">0,85×</button><button data-r="1">1×</button><button data-r="1.15">1,15×</button><button data-r="1.3">1,3×</button></div></div>
   <div class="regl"><span id="rA">Pendant le film</span><div class="seg" role="group" aria-labelledby="rA"><button id="rSous">Sous-titres</button><button id="rSon">Voix</button></div></div></div></div>
 <div class="feuille" id="shTrucs" role="dialog" aria-label="Pense-bêtes"><div class="in"><header><h2>Pense-bêtes</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lTrucs"></div>
-  <p class="cred">Contenu médical : collège de cardiologie, items 230, 231, 235, 339 et 226, reformulé. Jeu de révision, pas un outil de soin : les durées, les chiffres et le « muscle sauvé » sont des estimations. Cœur, coronaires, corps et os : BodyParts3D, © The Database Center for Life Science, licence CC Attribution 4.0 International. Les tracés ECG sont calculés par l’app. Voix de synthèse : Kyutai Pocket TTS, licence CC Attribution 4.0.</p></div></div>
+  <p class="cred">Contenu médical : collège de cardiologie, items 230 à 235, 339, 152, 153 et 226, reformulé. Jeu de révision, pas un outil de soin : les durées, les chiffres et le « muscle sauvé » sont des estimations. Cœur, coronaires, corps et os : BodyParts3D, © The Database Center for Life Science, licence CC Attribution 4.0 International. Les tracés ECG sont calculés par l’app. Voix de synthèse : Kyutai Pocket TTS, licence CC Attribution 4.0.</p></div></div>
 <div class="feuille" id="shLes" role="dialog" aria-label="Liste des artères"><div class="in"><header><h2>Choisis une artère</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lLes"></div></div></div>
 <div class="feuille" id="shQuit" role="dialog" aria-label="Quitter ce patient"><div class="in"><header><h2>Quitter ce patient ?</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><p class="ss">Sa prise en charge sera à refaire depuis le début.</p><div class="rang" style="margin-top:16px"><button class="bt" id="qPartir">Retour à la salle d’attente</button><button class="bt pri" id="qRester">Rester avec lui</button></div></div></div>
 <div class="feuille" id="shNiv" role="dialog" aria-label="Niveau"><div class="in"><header><h2>Choisis ton niveau</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lNiv"></div></div></div>
 <div class="feuille" id="shBilan" role="dialog" aria-label="Bilan"><div class="in"><header><h2 id="hBilan">Bilan</h2><button class="fermer" aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="lBilan"></div></div></div>
 <div id="panne" hidden><p></p></div>
 <audio id="son" preload="auto" playsinline></audio>
-<script>window.VF={"../edngo.js":"24358311","arteres.js":"4409b43e","audio/p0.mp3":"26b24555","audio/p1.mp3":"7b2da571","audio/p10.mp3":"a85fa670","audio/p2.mp3":"86df62a2","audio/p3.mp3":"37c45e60","audio/p4.mp3":"352c29d5","audio/p5.mp3":"d76d7180","audio/p6.mp3":"e52f1fdf","audio/p7.mp3":"8263ba09","audio/p8.mp3":"b2829ab2","audio/p9.mp3":"5dac3f2f","cas.js":"a19cecd6","coeur.json":"788e450b","corps.js":"34da0f84","ecg.js":"0f2ba931","film.js":"037d5d2d","jeux.js":"bb47c2ae","lecteur.js":"a313dc3b","main.js":"16d6fe0e","moteur.js":"2e0315bf","outils.js":"e0b7b043","patient.json":"8de71a7a","salle.js":"f2f605c8","scene.js":"1d50d6ab","temps.js":"96d82198","urgences.js":"240db443","vues.js":"37ea6446"};window.ADR=n=>n+(VF[n]?'?v='+VF[n]:'')</script>
+<script>window.VF={"../edngo.js":"24358311","arteres.js":"e329b0b7","audio/p0.mp3":"26b24555","audio/p1.mp3":"7b2da571","audio/p10.mp3":"a85fa670","audio/p2.mp3":"86df62a2","audio/p3.mp3":"37c45e60","audio/p4.mp3":"352c29d5","audio/p5.mp3":"d76d7180","audio/p6.mp3":"e52f1fdf","audio/p7.mp3":"8263ba09","audio/p8.mp3":"b2829ab2","audio/p9.mp3":"5dac3f2f","cas.js":"328ead5a","coeur.json":"788e450b","corps.js":"34da0f84","ecg.js":"56070123","film.js":"037d5d2d","icones.js":"4f3d07fc","jeux.js":"c55b331a","lecteur.js":"a313dc3b","main.js":"9b1be3d8","moteur.js":"579ec49c","outils.js":"7348d341","patient.json":"8de71a7a","patients.js":"f51d768d","salle.js":"ef2586c4","scene.js":"1d50d6ab","temps.js":"96d82198","urgences.js":"012b5c6d","valve.js":"0643db0b","vues.js":"636f8cb8"};window.ADR=n=>n+(VF[n]?'?v='+VF[n]:'')</script>
 <script src="../edngo.js?v=24358311"></script>
-<script src="moteur.js?v=2e0315bf"></script>
-<script src="ecg.js?v=0f2ba931"></script>
-<script src="cas.js?v=a19cecd6"></script>
-<script src="arteres.js?v=4409b43e"></script>
+<script src="moteur.js?v=579ec49c"></script>
+<script src="ecg.js?v=56070123"></script>
+<script src="icones.js?v=4f3d07fc"></script>
+<script src="cas.js?v=328ead5a"></script>
+<script src="patients.js?v=f51d768d"></script>
+<script src="arteres.js?v=e329b0b7"></script>
 <script src="corps.js?v=34da0f84"></script>
-<script src="salle.js?v=f2f605c8"></script>
+<script src="salle.js?v=ef2586c4"></script>
 <script src="scene.js?v=1d50d6ab"></script>
-<script src="vues.js?v=37ea6446"></script>
-<script src="outils.js?v=e0b7b043"></script>
+<script src="vues.js?v=636f8cb8"></script>
+<script src="valve.js?v=0643db0b"></script>
+<script src="outils.js?v=7348d341"></script>
 <script src="temps.js?v=96d82198"></script>
 <script src="film.js?v=037d5d2d"></script>
 <script src="lecteur.js?v=a313dc3b"></script>
-<script src="urgences.js?v=240db443"></script>
-<script src="jeux.js?v=bb47c2ae"></script>
-<script src="main.js?v=16d6fe0e"></script>
+<script src="urgences.js?v=012b5c6d"></script>
+<script src="jeux.js?v=c55b331a"></script>
+<script src="main.js?v=9b1be3d8"></script>
 </body>
 </html>

@@ -23,14 +23,14 @@
   } catch (e) { return panne("Le patient n'a pas pu se charger. Vérifie ta connexion, puis réessaie."); }
   let S; try { S = window.S = window.makeScene(cv, jc, jp, TEST); } catch (e) { console.error(e); return panne('Ton navigateur ne peut pas afficher la 3D. Ouvre cette page dans Safari ou Chrome à jour.'); } jc = jp = null;
   barre.style.width = '100%'; S.calques($('etiq'), $('traits'));
-  const mon = window.ECG.moniteur($('scope')); U.moniteur = { taille: () => { const c = $('scope'), w = c.parentElement.clientWidth - [...c.parentElement.querySelectorAll('.nb')].reduce((s, x) => s + x.offsetWidth, 0) - 4; mon.taille(Math.max(60, w), $('hud').clientHeight, Math.min(2.5, devicePixelRatio || 1)); }, trace: (r, id, k, dt) => mon.trace(r, window.ECG.par(id, 'D2', k), dt, { sat: true, k: 2.6 }) };
-  S.cycle(() => U.R.cycle()); const V = window.V = window.makeVues(S, U), W = window.W = window.makeOutils(S, U), L = window.L = window.makeLecteur(S, U, V), G = window.G = window.makeUrgences(S, U, W, V), J = window.J = window.makeJeux(S, U, W, V, G, L);
+  const mon = window.ECG.moniteur($('scope')); U.moniteur = { taille: () => { const c = $('scope'), w = c.parentElement.clientWidth - [...c.parentElement.querySelectorAll('.nb')].reduce((s, x) => s + x.offsetWidth, 0) - 4; mon.taille(Math.max(60, w), $('hud').clientHeight, Math.min(2.5, devicePixelRatio || 1)); }, trace: (r, id, k, dt, o) => mon.trace(r, window.ECG.par(id, 'D2', k), dt, { sat: true, k: 2.6, ...o }) };
+  S.cycle(() => U.R.cycle()); const V = window.V = window.makeVues(S, U); window.makeValve(S, U); const W = window.W = window.makeOutils(S, U), L = window.L = window.makeLecteur(S, U, V), G = window.G = window.makeUrgences(S, U, W, V), J = window.J = window.makeJeux(S, U, W, V, G, L);
 
   // si le téléphone reprend la carte graphique (app en arrière-plan), on recharge
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); L.pause(); }); cv.addEventListener('webglcontextrestored', () => location.reload());
 
   /* ---------- taille ---------- */
-  let dpr = Math.min(window.devicePixelRatio || 1, 2.25), qual = 1; const mesure = () => { const w = innerWidth, h = innerHeight; S.taille(w, h, dpr * qual); L.range(); J.place(); if (!$('hud').hidden) U.moniteur.taille(); G.dessine(); if (etat === 'accueil') margesAccueil(); };
+  let dpr = Math.min(window.devicePixelRatio || 1, 2.25), qual = 1; const mesure = () => { const w = innerWidth, h = innerHeight; S.taille(w, h, dpr * qual); L.range(); J.place(); if (!$('hud').hidden) U.moniteur.taille(); G.taille(); G.dessine(); if (etat === 'accueil') margesAccueil(); };
   let etat = 'accueil'; const margesAccueil = () => { const large = S.W >= 860, cote = S.H2 <= 460; S.marges(cote ? { haut: 0, bas: 0, gauche: 0, droite: S.W * .5 } : large ? { haut: 10, bas: 10, gauche: S.W * .36, droite: 0 } : { haut: EDN ? document.querySelector('h1').getBoundingClientRect().bottom - 14 : 80, bas: $('aBas').offsetHeight - 40, gauche: 0, droite: 0 }); };
   addEventListener('resize', mesure);
 
