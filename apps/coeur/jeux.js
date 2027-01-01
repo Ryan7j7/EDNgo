@@ -15,8 +15,8 @@ window.makeJeux = (S, U, W, V, G, L) => {
 
   /* ---------- petit ECG dans le panneau ---------- */
   let mini = null; function ecg(o) { // o : id, k, sup, marques, montre, clic
-    const D = el('div', 'ecg'), c = document.createElement('canvas'); c.setAttribute('role', 'img'); D.append(c); const L2 = o.sup ? ECG.SUP : ECG.STD; mini = { c, o, f: null }; const dessine = () => { const w = Math.min(612, W.pan.clientWidth + 12); mini.f = ECG.papier(c, { id: o.id, k: o.k ?? 1, fc: 76, L: L2, cols: o.sup ? 5 : 4, dur: .9, hmm: o.sup ? 17 : 15.6, larg: w, haut: 420, marques: o.marques, montre: o.montre, dpr: Math.min(3, devicePixelRatio || 1) }); }; mini.d = dessine;
-    c.onclick = e => { if (!o.clic || !mini.f) return; const b = c.getBoundingClientRect(), d = mini.f.ou(e.clientX - b.left, e.clientY - b.top); if (d) o.clic(d); }; requestAnimationFrame(dessine); c.setAttribute('aria-label', 'ECG'); if (W.pan.clientWidth) dessine(); return D;
+    const D = el('div', 'ecg'), c = document.createElement('canvas'); c.setAttribute('role', 'img'); D.append(c); const L2 = o.sup ? ECG.SUP : ECG.STD; const M = mini = { c, o, f: null }; const dessine = () => { const w = Math.min(612, W.pan.clientWidth + 12); M.f = ECG.papier(c, { id: o.id, k: o.k ?? 1, fc: 76, L: L2, cols: o.sup ? 5 : 4, dur: .9, hmm: o.sup ? 17 : 15.6, larg: w, haut: 420, marques: o.marques, montre: o.montre, dpr: Math.min(3, devicePixelRatio || 1) }); }; M.d = dessine;
+    c.onclick = e => { if (!o.clic || !M.f) return; const b = c.getBoundingClientRect(), d = M.f.ou(e.clientX - b.left, e.clientY - b.top); if (d) o.clic(d); }; requestAnimationFrame(dessine); c.setAttribute('aria-label', 'ECG'); if (W.pan.clientWidth) dessine(); return D;
   }
 
   /* ---------- vues du coeur ---------- */
