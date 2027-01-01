@@ -52,9 +52,10 @@ window.makeConsult = (S, U, J) => {
   }
 
   /* ---------- les indices récoltés ---------- */
+  const haut = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.innerHTML = '<path d="M6 15l6-6 6 6"/>'; return s; };
   let nInd = -1; const nbIndices = () => R.constats().length + Object.keys(D.q).filter(k => R.rep(k)[1]).length;
   function indices(de) {
-    const I = $('cInd'), c = R.cles(), n = nbIndices(), z = el('div'); I.hidden = D.fini; I.textContent = ''; I.append(pic('loupe'), z); z.append(el('b', '', externe() ? `Indices importants : ${c.n} sur ${c.tot}` : n > 1 ? `${n} indices` : n ? '1 indice' : 'Aucun indice'));
+    const I = $('cInd'), c = R.cles(), n = nbIndices(), z = el('div'); I.hidden = D.fini; I.textContent = ''; I.append(pic('loupe'), z, haut()); z.append(el('b', '', externe() ? `Indices importants : ${c.n} sur ${c.tot}` : n > 1 ? `${n} indices` : n ? '1 indice' : 'Aucun indice'));
     if (externe()) { const s = el('div', 'jauge'); for (const x of [...c.L.filter(y => y[2]), ...c.L.filter(y => !y[2])]) s.append(el('i', x[2] ? x[0] : '')); z.append(s); } I.setAttribute('aria-label', 'Voir tout ce que tu sais. ' + z.textContent);
     if (de && nInd >= 0 && n > nInd) { I.classList.remove('bond'); void I.offsetWidth; I.classList.add('bond'); A.vole(de, onglet); } nInd = n;
   }
@@ -72,6 +73,7 @@ window.makeConsult = (S, U, J) => {
     zone('parler', 'Interroger', P.qui ? 'Touche un sujet, ' + petit(P.qui) + ' répond à sa place.' : 'Touche un sujet, ' + R.il() + ' te répond.', ...L);
   }
   function demande(k, b) {
+    if (!D || D.fini) return;
     const [t, m] = R.rep(k), deja = D.q[k], q = K.QS[k][1]; if (deja && P.phq === k) return photo(P.phf); D.q[k] = 1; ++jet; if (!deja) passe(1); const de = rect(b);
     bulle({ q: P.qui ? P.qui + ' répond' : q.includes('essoufflé') && R.femme() ? K.essoufflee(q) : q, t: '« ' + t + ' »', cl: P.qui ? 'proche' : '' }); if (!P.qui) parle(Math.min(3.2, .7 + t.length * .028)); zParler(); indices(m && !deja ? de : null); onglets(); if (P.phq === k) legende({ p: 'loupe', n: 'Une photo', t: R.Il() + ' l’a prise en photo : touche encore ce sujet pour la voir.' }); gardeCours();
   }
@@ -122,9 +124,9 @@ window.makeConsult = (S, U, J) => {
   }
   const repos = () => { suspens = false; X.stop(); X.assieds(); H.poser(X.posture(), { v: 4 }); X.visageRepos(); nette(); bulle(null); cadre(onglet === 'examiner' ? vueCat() : 'entier'); };
   function quitteExamen() { ++jet; enCours = ''; suspens = false; X.stop(); X.range(); vues([]); nette(); X.assieds(); H.poser(X.posture(), { v: 4 }); X.visageRepos(); bulle(null); A.sansReperes(); }
-  async function force(m) { const nv = !D.f[m], ok = await lance(m, () => X.testeForce(m)); if (!D) return; D.f[m] = 1; const f = e.f[m]; resultat(m, nv, K.MVT[m][0], e.fat ? 'Forte au début, puis elle lâche quand ' + R.il() + ' répète.' : f.D === f.G ? f.D === 5 ? 'Normale des deux côtés, 5 sur 5.' : f.D + ' sur 5 des deux côtés.' : `${f.D} sur 5 à droite, ${f.G} sur 5 à gauche.`, R.malF(m), 'force', ok); }
-  async function reflexe(r) { const nv = !D.r[r], ok = await lance(r, () => X.testeReflexe(r)); if (!D) return; D.r[r] = 1; const d = R.valR(r, 'D'), g = R.valR(r, 'G'); resultat(r, nv, K.REFX[r][0], d === g ? d + ' des deux côtés.' : `${d} à droite, ${petit(g)} à gauche.`, R.malR(r, 'D') || R.malR(r, 'G'), 'marteau', ok); }
-  async function teste(k) { if (k === 'pique') return pique(); if (D.t[k] && P.ph && P.ph[k]) return photo(P.ph[k]); const nv = !D.t[k], ok = await lance(k, JOUE[k] || (() => {})); if (!D) return; D.t[k] = 1; const [t, m] = R.val(k); resultat(k, nv, K.TS[k][0], t, m, PICT[k], ok); }
+  async function force(m) { if (!D) return; const nv = !D.f[m], ok = await lance(m, () => X.testeForce(m)); if (!D) return; D.f[m] = 1; const f = e.f[m]; resultat(m, nv, K.MVT[m][0], e.fat ? 'Forte au début, puis elle lâche quand ' + R.il() + ' répète.' : f.D === f.G ? f.D === 5 ? 'Normale des deux côtés, 5 sur 5.' : f.D + ' sur 5 des deux côtés.' : `${f.D} sur 5 à droite, ${f.G} sur 5 à gauche.`, R.malF(m), 'force', ok); }
+  async function reflexe(r) { if (!D) return; const nv = !D.r[r], ok = await lance(r, () => X.testeReflexe(r)); if (!D) return; D.r[r] = 1; const d = R.valR(r, 'D'), g = R.valR(r, 'G'); resultat(r, nv, K.REFX[r][0], d === g ? d + ' des deux côtés.' : `${d} à droite, ${petit(g)} à gauche.`, R.malR(r, 'D') || R.malR(r, 'G'), 'marteau', ok); }
+  async function teste(k) { if (!D) return; if (k === 'pique') return pique(); if (D.t[k] && P.ph && P.ph[k]) return photo(P.ph[k]); const nv = !D.t[k], ok = await lance(k, JOUE[k] || (() => {})); if (!D) return; D.t[k] = 1; const [t, m] = R.val(k); resultat(k, nv, K.TS[k][0], t, m, PICT[k], ok); }
   function dUnCoup(L, champ, min, p, n, mal, t, norm) { const k0 = L.filter(m => !D[champ][m]).length; ++jet; X.stop(); enCours = ''; for (const m of L) D[champ][m] = 1; passe(Math.min(min, k0)); repos(); const M = L.filter(mal); legende({ p, n, m: M.length ? 1 : 0, t: M.length ? t(M) : norm }); zExaminer(); poseReperes(true); indices(M.length ? rect($('cLeg')) : null); onglets(); gardeCours(); }
   const toutForce = () => dUnCoup(ORDM, 'f', 5, 'force', 'Force', R.malF, () => e.fat ? 'Bonne au premier essai, puis elle lâche partout.' : R.deficits().join('. ') + '.', 'Normale partout.');
   const toutReflexe = () => dUnCoup(ORDR, 'r', 4, 'marteau', 'Réflexes', r => R.malR(r, 'D') || R.malR(r, 'G'), () => [...R.reflexes(), R.babinski() || 'Pas de Babinski'].join('. ') + '.', 'Tous normaux, et pas de Babinski.');
@@ -152,6 +154,7 @@ window.makeConsult = (S, U, J) => {
     zone('syn', 'Raisonner', 'Trois questions, dans l’ordre.', marches('syn'), H4('Ce que dit ton examen'), L, H4('Quel syndrome réunit ces signes ?', reste.length ? 'Il te manque ' + liste(reste.map(s => COURTS[s.k])) + '. Tu peux répondre, mais ce sera deviner.' : ''), O);
   }
   function repSyn(k) {
+    if (!D || D.syn) return;
     const juste = k === P.syn || (P.syo || []).includes(k), nom = petit(K.SYN[k][0]); if (!externe()) { D.syn = k; D.synN = juste ? 1 : 9; D.synOk = null; return va('raisonner'); } D.synN++; const ligne = s => ({ n: s.n, pic: s.pic, a: grand(s.attend), b: s.fait ? grand(s.t) : s.part === 'vib' ? 'Vibration à tester' : s.part === 'pique' ? 'Piqûre à tester' : s.part ? 'À compléter' : 'Pas encore testé', ok: s.fait ? s.ok : null, fn: s.fait ? null : versSigne(s) }), suite = () => va('raisonner'), bout = [['Chercher où est la lésion', 'raisonner', suite, 'loupe']];
     if (juste || D.synN >= 3) {
       D.syn = juste ? k : P.syn; D.synOk = juste; onglets(); gardeCours(); zone('synOk', 'Raisonner', 'Question suivante : où est la lésion ?', marches('lieu'), B(...bout[0])); const exact = k === P.syn;
@@ -166,14 +169,15 @@ window.makeConsult = (S, U, J) => {
   function versLieu() { if (!reg) { ++jet; X.stop(); enCours = ''; bulle(null); vues([]); A.sansReperes(); nette(); buste(false); X.range(); if (X.alite) X.assieds(); H.marcher(null); H.poser('debout', { v: 4 }); S.sourire(0, 0); sel = null; reg = { k: null }; S.ambiance('nuit'); CS.classList.add('nuit'); AT.verre(); S.fixe(); S.vers({ t: [0, -7.9, 0], r: 9.4, y: .3, p: .05 }, 1.4); } zLieu(); }
   function sortLieu() { reg = null; sel = null; CS.classList.remove('nuit'); S.ambiance('jour'); S.O.masse.put({ op: 0 }); S.etiquettes([]); S.colore(() => null); S.videFx(); X.installe(e, { v: 4 }); buste(R.femme()); cadre('entier'); }
   const sieges = k => { const r = K.REG.find(x => x[0] === k); return externe() ? r[2] : [...r[2], ...r[3]]; };
-  function region(k) { reg.k = k; sel = null; AT.region(GREG[k]); S.O.masse.put({ op: 0 }); S.videFx(); S.etiquettes([]); zLieu(); }
-  function montre(id, s) { sel = { id, s }; AT.montre(id, s || 'G'); zLieu(); }
+  function region(k) { if (!reg) return; reg.k = k; sel = null; AT.region(GREG[k]); S.O.masse.put({ op: 0 }); S.videFx(); S.etiquettes([]); zLieu(); }
+  function montre(id, s) { if (!reg) return; sel = { id, s }; AT.montre(id, s || 'G'); zLieu(); }
   function zLieu() {
     const T = lot('regs' + (reg.k ? ' court' : ''), K.REG.map(([k, n]) => { const b = el('button', 'rg1'), z = el('div'); z.append(el('b', '', n)); if (!reg.k && externe()) z.append(el('small', '', DREG[k])); b.append(pic(PREG[k]), z); b.setAttribute('aria-pressed', reg.k === k); b.onclick = () => region(k); return b; })), L = [marches('lieu'), H4('Quelle partie du système nerveux ?'), T];
     if (reg.k) L.push(H4('À quel endroit ?', 'Le corps te le montre.'), lot('lieux', sieges(reg.k).map(id => { const deux = !!C.LES[id].cote, d = el('div', 'lx' + (sel && sel.id === id ? ' ici' : '')), z = el('div'); z.append(el('b', '', R.nomS(id, 'G').replace(/ (gauche)$/, '').replace(/ gauche/, '').replace(/, côté$/, ''))); if (K.SOU[id]) z.append(el('small', '', K.SOU[id])); d.append(z); for (const c of deux ? COTES : [null]) { const b = el('button', '', c ? c === 'D' ? 'Droite' : 'Gauche' : 'Voir'); b.setAttribute('aria-label', R.nomS(id, c)); b.setAttribute('aria-pressed', !!(sel && sel.id === id && sel.s === c)); b.disabled = !!D.non['l' + id + (c || '')]; b.onclick = () => montre(id, c); d.append(b); } return d; })));
     zone('lieu' + (reg.k || ''), 'Raisonner', 'La lumière s’éteint : cherche à l’intérieur.', ...L); if (sel) valide(B('C’est là : ' + petit(R.nomS(sel.id, sel.s)), 'k', repLieu));
   }
   function repLieu() {
+    if (!D || !sel) return;
     const { id, s } = sel, nom = R.nomS(id, s), juste = id === P.l && (!C.LES[id].cote || s === P.c); valide(null); if (!externe()) { D.lieu = { id, s }; D.lieuN = juste ? 1 : 9; D.lieuOk = null; sortLieu(); return va('raisonner'); } D.lieuN++; const suite = () => va('explorer');
     if (juste || D.lieuN >= 3) { D.lieu = { id: P.l, s: C.LES[P.l].cote ? P.c : null }; D.lieuOk = juste; if (!juste) AT.montre(P.l, P.c || 'G'); onglets(); gardeCours(); zone('lieuOk', 'Raisonner', 'Question suivante : quelle cause ?', marches('cau'), B('Choisir un examen', 'explorer', suite, 'scan')); return carte({ ton: juste ? 'oui' : 'non', titre: juste ? 'Oui. ' + nom + '.' : 'Non. C’est ici : ' + petit(R.nomS(P.l, P.c || 'G')) + '.', texte: P.pl, apres: P.zero ? 'As-tu besoin d’un examen pour le prouver ?' : 'Quel examen peut le prouver ?', ferme: suite, boutons: [['Choisir un examen', 'explorer', suite, 'scan']] }); }
     D.non['l' + id + (s || '')] = 1; gardeCours(); const w = R.ecart(id, s); sel = null; zLieu();
@@ -188,6 +192,7 @@ window.makeConsult = (S, U, J) => {
     zone('cause', 'Raisonner', 'Quelle est la cause ?', marches('cau'), X1.length ? H4('Tes résultats') : null, X1.length ? T : null, H4('Qu’est-ce qui a provoqué la lésion ?'), lot('choix2 txt', D.ordreC.map(k => { const b = el('button', 'ch'), z = el('div'), non = !!D.non['c' + k]; z.append(el('b', '', K.CAU[k][0])); if (externe()) z.append(el('small', '', non ? 'Déjà éliminée' : K.CAU[k][1])); b.append(z); b.disabled = non; b.onclick = () => repCause(k); return b; })));
   }
   function repCause(k) {
+    if (!D || D.cau) return;
     const juste = k === P.ca; if (!externe()) { D.cau = k; D.cauN = juste ? 1 : 9; D.cauOk = null; return va('raisonner'); } D.cauN++; const suite = () => va('traiter'), bout = [['Passer au traitement', 'traiter', suite, 'ordo']];
     if (juste || D.cauN >= 2) { D.cau = P.ca; D.cauOk = juste; va('raisonner'); return carte(juste ? { ton: 'oui', titre: 'Oui. ' + K.CAU[k][0] + '.', texte: P.pc, boutons: bout } : { ton: 'non', titre: 'Non. C’est : ' + petit(K.CAU[P.ca][0]) + '.', texte: pourquoi(k), corps: [mot('ok', K.CAU[P.ca][0], P.pc)], boutons: bout }); }
     D.non['c' + k] = 1; gardeCours(); zCause(); carte({ ton: 'non', titre: 'Non, pas ça.', sur: K.CAU[k][0], texte: pourquoi(k), corps: [mot('question', 'D’habitude, cette cause donne', K.CAU[k][1])], boutons: [['Revoir ce que je sais', 'l', ficheIndices, 'loupe'], ['Choisir une autre cause', 'raisonner', fermeCarte]] });
@@ -208,6 +213,7 @@ window.makeConsult = (S, U, J) => {
   }
   // demander un examen. pas : 0 première demande, 1 il insiste sans hypothèse, 2 il insiste malgré l'avis
   function commande(id, pas = 0) {
+    if (!D || D.fini) return;
     if (D.exa[id]) return ouvreExamen(id); const x = K.EXA[id], tete = { pic: PEX[id], sur: x.n };
     if (!pas && (!D.syn || !D.lieu) && !R.LIBRE.includes(id)) { const pret = D.syn || assez(); return carte({ ton: 'att', ...tete, titre: 'Attends : tu cherches quoi, et où ?', texte: PQ.AVANT[id], lignes: [{ n: 'Le syndrome', a: '', b: D.syn ? K.SYN[D.syn][0] : 'Pas encore trouvé', ok: D.syn ? 1 : 0 }, { n: 'L’endroit', a: '', b: 'Pas encore trouvé', ok: 0 }], boutons: [['Demander quand même', 'l', () => commande(id, 1)], pret ? [D.syn ? 'Chercher l’endroit' : 'Trouver le syndrome', 'raisonner', () => va('raisonner'), 'cerveau'] : ['Examiner d’abord', 'examiner', () => va('examiner'), 'marteau']] }); }
     const [st, w, avant] = R.pert(id); if (st === 'danger') { const deja = D.refus[id]; D.refus[id] = w; if (!deja) passe(2); gardeCours(); if (onglet === 'explorer') zExplorer(); return carte({ ton: 'stop', ...tete, titre: 'Stop, c’est dangereux.', texte: w, boutons: [['Choisir un autre examen', 'explorer', fermeCarte]] }); }
@@ -253,6 +259,7 @@ window.makeConsult = (S, U, J) => {
     zone('traiter', 'Traiter', '', H4('Où ' + la() + ' soigner ?'), O, H4('Ton ordonnance', 'Coche ce qui est utile maintenant, et rien d’autre.'), T); valide(B(m || 'Signer l’ordonnance', m ? 'att' : 'k', valideTT, m ? '' : 'ordo'));
   }
   function prescrit(k) {
+    if (!D || D.fini) return;
     if (D.tt.has(k)) { D.tt.delete(k); zTraiter(); return gardeCours(); } const stop = (t, w, n) => { D.refus[k] = n || w; gardeCours(); carte({ ton: 'stop', pic: PTT[k] || 'cachet', sur: K.TT[k], titre: t, texte: w, boutons: [['D’accord', 'k', fermeCarte]] }); };
     if ((P.tt.img || []).includes(k) && !(D.exa.irmc || D.exa.tdmc)) return stop('Pas sans image du cerveau.', 'Si c’est un saignement, ce traitement peut ' + la() + ' tuer. Il faut une IRM ou un scanner avant.', 'Demandé sans imagerie : il fallait d’abord éliminer un saignement.'); const tl = P.tt.tl; if (tl && tl.id === k && (P.t0 || 0) + D.min > tl.max) return stop('Trop tard.', tl.why); D.tt.add(k); zTraiter(); gardeCours();
   }
@@ -345,7 +352,7 @@ window.makeConsult = (S, U, J) => {
   function ferme() { if (!actif) return; efface(); actif = false; ecran = ''; CS.hidden = true; A.place({ ecran: '', cote: '' }); X.assieds(); S.ambiance('nuit'); S.allure('clair', 'brun'); }
   // retour : ferme d'abord le document, puis la carte, puis le panneau, puis le patient, puis la salle d'attente
   function retour() { if (!$('cDoc').hidden) { if (A.sortie) A.sortie(); else versFile(); return true; } if (ecran === 'cas' && !$('cAvi').hidden && !$('cAvi').classList.contains('intro')) return fermeCarte(true); if (P && onglet) { range(); return true; } if (P) { versFile(); return true; } return false; }
-  $('cAide').append(pic('docteur')); $('cAide').onclick = aide; $('cInd').onclick = ficheIndices; PAN.querySelector('.fermer').onclick = range;
+  $('cAide').append(pic('docteur'), el('span', '', 'Aide')); $('cAide').onclick = aide; $('cInd').onclick = ficheIndices; PAN.querySelector('.fermer').onclick = range;
   const resume = () => { const L = dispo(), f = L.filter(p => carnet[p.id]), cc = cours(); return { cours: cc && PA.find(p => p.id === cc.id).nom, fait: f.length, total: L.length, moy: f.length ? f.reduce((a, p) => a + carnet[p.id].s, 0) / f.length : 0 }; };
   return { ouvre, ferme, retour, place() { if (actif) { place(); if (onglet === 'examiner' && D) { zExaminer(); if (!enCours) poseReperes(); } } }, image() { if (actif) A.image(); }, saisit, frotte, touche, resume, lecture, lus: lusTexte, commence, va, R, get actif() { return actif; }, get P() { return P; }, get D() { return D; }, get e() { return e; }, get onglet() { return onglet; }, get enCours() { return enCours; }, get ecran() { return ecran; }, essai: { commande, demander, lanceExa, repSyn, repCause, repLieu, region, montre, carte, fermeCarte, teste, force, reflexe, toutForce, toutReflexe, demande, pique, finPique, ouvreExamen, prescrit, valideTT, aide, ficheIndices, versFile, compteRendu, sansExamen, choisitCat, zTraiter } };
 };
