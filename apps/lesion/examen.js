@@ -4,7 +4,7 @@
 window.makeExamen = (S, U) => {
   const { v, clamp, sstep } = E, C = window.C, H = S.H, J = n => H.xf(S.JI[n], H.P[S.JI[n]]), K = { G: 1, D: -1 }, SU = { G: 'L', D: 'R' }, COTES = ['G', 'D'], DOIGTS = ['index', 'majeur', 'annulaire', 'auriculaire'];
   let e = C.vide(), jeton = 0, outil = null, piqPrete = false;
-  const attends = async ms => { const j = jeton; await U.pause(U.calme ? Math.min(ms, 260) : ms); return j === jeton; };
+  let reveil = null; const attends = async ms => { const j = jeton; await Promise.race([U.pause(U.calme ? Math.min(ms, 260) : ms), new Promise(r => { reveil = r; })]); return j === jeton; }; // stop() coupe l'attente
   // les cadrages visent la posture finale, pas celle du moment
   const PLANTE = { ...H.POSES.assis }; for (const c of COTES) { PLANTE['genou' + SU[c]] = [34, 0, 0]; PLANTE['cheville' + SU[c]] = [-2, 0, 0]; PLANTE['hanche' + SU[c]] = [-86, 9 * K[c], 0]; }
   const PA = H.articulations('assis'), PP = H.articulations(PLANTE), milieu = (...L) => v.mul(L.map(n => PA[n]).reduce(v.add), 1 / L.length), milieuP = (...L) => v.mul(L.map(n => PP[n]).reduce(v.add), 1 / L.length);
@@ -159,5 +159,5 @@ window.makeExamen = (S, U) => {
   // simple regard sur une région ; tressaute : fasciculations des doigts
   async function regarde(vue, tressaute) { const j = ++jeton; range(); H.arrete(); assieds(); outil = 'inspection'; H.poser(posture(), { v: 5 }); cadre(vue); if (tressaute && !U.calme) H.geste('fasc', t => { const o = {}; for (const [n, f, d] of [['indexR', 5.3, 0], ['annulaireR', 7.1, .4], ['pouceL', 6.2, .9], ['auriculaireL', 4.7, .2]]) o[n] = [-7 * Math.max(0, Math.sin(t * f + d * 6)) ** 14, 0, 0]; return o; }, 6); return await attends(1300) && j === jeton; }
 
-  return { installe, barre, ming, tonus, lasegue, romberg, lhermitte, rachis, tinel, position, glacon, limite, regarde, allonge, central, get alite() { return alite; }, set ech(x) { ech = x; }, testeForce, testeReflexe, outilPique, pique, balaie, vibre, marche, visage, visageRepos, range, cadre, VUES, SITE, OSV, MV, ptSite, sent, leve: leveLeve, assieds, posture, stop() { jeton++; H.arrete(); range(); }, get e() { return e; }, get outil() { return outil; }, get debout() { return deboutOn; }, frappe, reponse, montre, gratte, monte, PLANTE, tape: (r, c, et) => frappe(r, c, () => reponse(r, c, et)), prepPique: ex => { e = ex; piqPrete = false; prepPique(); } };
+  return { installe, barre, ming, tonus, lasegue, romberg, lhermitte, rachis, tinel, position, glacon, limite, regarde, allonge, central, get alite() { return alite; }, set ech(x) { ech = x; }, testeForce, testeReflexe, outilPique, pique, balaie, vibre, marche, visage, visageRepos, range, cadre, VUES, SITE, OSV, MV, ptSite, sent, leve: leveLeve, assieds, posture, stop() { jeton++; if (reveil) { reveil(); reveil = null; } H.arrete(); range(); }, get e() { return e; }, get outil() { return outil; }, get debout() { return deboutOn; }, frappe, reponse, montre, gratte, monte, PLANTE, tape: (r, c, et) => frappe(r, c, () => reponse(r, c, et)), prepPique: ex => { e = ex; piqPrete = false; prepPique(); } };
 };
