@@ -284,7 +284,7 @@ window.C = (() => {
   ];
 
   const niveau = n => { const L = Object.keys(LES).filter(k => LES[k].niv <= n), gr = []; for (const k of L) { let g = gr.find(x => x[0] === LES[k].gr); if (!g) gr.push(g = [LES[k].gr, []]); g[1].push(k); } return { L, CAS: CAS.filter(c => (c.n || 1) <= n && LES[c.l].niv <= n), QR: QR.filter(q => q.n <= n), groupes: gr }; };
-  const NIV = { 1: { nom: 'Externe', dit: 'Les situations classiques, avec un sénior qui valide chaque étape', ...niveau(1) }, 2: { nom: 'Interne', dit: 'Toutes les situations, en autonomie', ...niveau(2) } };
+  const NIV = { 1: { nom: 'Externe', dit: 'Les situations classiques, avec une sénior qui t’explique chaque étape', ...niveau(1) }, 2: { nom: 'Interne', dit: 'Toutes les situations, en autonomie', ...niveau(2) } };
   const examen = (id, s) => { const e = vide(); LES[id].ex(e, s, autre(s)); return e; };
   return { t, autre, aide: { F, Rf, derm, nerf, sous, long, ou }, MOV, REF, LES, CAS, QR, DERMI, NERFI, TRUCS, NIV, CZ, CNF, PAL, examen, vide, DER, rg, NUM, OK, VIB, JA };
 })();

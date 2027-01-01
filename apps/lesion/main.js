@@ -32,6 +32,7 @@
   addEventListener('resize', mesure);
 
   /* ---------- accueil ---------- */
+  for (const b of document.querySelectorAll('[data-pic]')) b.prepend(window.PIC.pic(b.dataset.pic));
   const reprise = () => { const p = lit('film' + J.niveau(), null), k = p ? L.ordre().indexOf(p[0]) : -1; return k > 0 && k < L.ordre().length - 1 ? p[0] : -1; }; // où reprendre le film : ni la première, ni la dernière partie
   const textes = () => {
     const n = J.niveau(), r = J.resume(), q = Q.resume(), l = Q.lus(), k = reprise(), sous = (id, a, b) => { $(id).querySelector('span').textContent = a || b; }; document.querySelectorAll('.aNiv button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); $('aDit').textContent = window.C.NIV[n].dit + '.';
@@ -49,9 +50,9 @@
   // le corps en verre, parcouru par le courant
   const decorAccueil = sec => { S.H.marcher(null); S.H.poser('repos', { v: 4, sec }); S.masque(false); S.etat({ peau: { op: .66, glass: 1 }, short: { op: .5, glass: 1 }, os: { op: .1 }, moelle: { op: 1 }, fils: { op: 1 }, tronc: { op: .9 }, cortex: { op: .42 }, cereb: { op: .5 } }, sec); S.colore(n => n[0] === 'r' ? ['#ffd98a', .8] : n[0] === 'n' ? ['#ffd98a', .8] : null, sec); S.etiquettes([]); S.videFx(); if (!U.calme) for (const [i, e] of [[['pyr_brasR', 0, 1], ['r_C6L', 0, 1], ['n_medianL', 0, 1], ['n_median_indexL', 0, 1]], [['pyr_brasL', 0, 1], ['r_C8R', 0, 1], ['n_ulnaireR', 0, 1], ['n_ulnaire_petitR', 0, 1]], [['pyr_jambeR', 0, 1], ['r_L5L', 0, 1], ['n_sciatiqueL', 0, 1], ['n_fibulaireL', 0, 1]], [['pyr_jambeL', 0, 1], ['r_S1R', 0, 1], ['n_sciatiqueR', 0, 1], ['n_tibialR', 0, 1]]].entries()) S.influx(e, { c: '#ffd77a', v: 4.6 + i * .5, n: 2, s: .17 }); };
   const VAC = () => ({ t: [0, S.H2 <= 460 ? -3.0 : -3.5, 0], r: S.W >= 860 ? 5.2 : 4.0, y: S.cam.cur.y, p: .06 });
-  U.accueil = () => { L.ferme(); J.ferme(); Q.ferme(); etat = 'accueil'; $('accueil').hidden = false; U.ferme(); decorAccueil(); S.fixe(); S.vers(VAC(), 1.6); S.cam.derive = U.calme ? 0 : .14; textes(); margesAccueil(); };
+  U.accueil = () => { L.ferme(); J.ferme(); Q.ferme(); S.ambiance('nuit'); etat = 'accueil'; $('accueil').hidden = false; U.ferme(); decorAccueil(); S.fixe(); S.vers(VAC(), 1.6); S.cam.derive = U.calme ? 0 : .14; textes(); margesAccueil(); };
   U.finFilm = () => { garde('film' + J.niveau(), null); consult(); };
-  const jeu = m => { L.ferme(); S.videFx(); etat = 'jeu'; $('accueil').hidden = true; J.ouvre(m); }, consult = m => { L.ferme(); J.ferme(); S.videFx(); etat = 'consult'; $('accueil').hidden = true; S.cam.derive = 0; m === 'lire' ? Q.lecture() : Q.ouvre(); }, film = (c, b) => { J.ferme(); S.videFx(); S.H.marcher(null); etat = 'film'; $('accueil').hidden = true; L.ouvre(c, b); };
+  const jeu = m => { L.ferme(); S.videFx(); etat = 'jeu'; $('accueil').hidden = true; J.ouvre(m); }, consult = m => { L.ferme(); J.ferme(); S.videFx(); etat = 'consult'; $('accueil').hidden = true; S.cam.derive = 0; m === 'lire' ? Q.lecture() : Q.ouvre(); }, film = (c, b) => { J.ferme(); S.ambiance('nuit'); S.videFx(); S.H.marcher(null); etat = 'film'; $('accueil').hidden = true; L.ouvre(c, b); };
   $('aFilm').onclick = () => film(Math.max(0, reprise()), 0); $('jRet').onclick = () => U.accueil();
   $('aBouche').onclick = () => jeu('abime'); $('aTrouve').onclick = () => jeu('trouve'); $('aLibre').onclick = () => jeu('libre'); $('aZones').onclick = () => jeu('reperes'); $('aTrucs').onclick = () => U.ouvre('shTrucs'); $('aCas').onclick = () => consult(); $('aLire').onclick = () => consult('lire'); $('cRet').onclick = () => Q.retour() || U.accueil();
 
@@ -67,7 +68,7 @@
   /* ---------- boucle ---------- */
   if (EDN) { $('accueil').prepend(EDN.bouton()); EDN.pret(); }
   mesure(); $('charge').hidden = true; $('aMenu').hidden = false; decorAccueil(true); S.cam.cur.y = .5; S.vers(VAC(), 0); S.cam.derive = U.calme ? 0 : .14; textes(); margesAccueil(); S.marges({}, true); L.charge(0);
-  if (document.fonts && document.fonts.load) for (const f of ['600 15px "IBM Plex Sans Condensed"', '700 30px "IBM Plex Sans"', '500 17px "IBM Plex Sans"']) document.fonts.load(f).catch(() => {});
+  if (document.fonts && document.fonts.load) for (const f of ['600 15px Gabarito', '700 17px Gabarito', '800 30px Gabarito', '500 17px Figtree', '700 16px Figtree']) document.fonts.load(f).catch(() => {});
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (etat === 'accueil') margesAccueil(); S.marges({}, true); });
   let av = performance.now(), lent = 0, vu = 0, der = 0; const image = dt => { L.image(dt); S.pas(dt); S.dessine(dt, etat === 'film' && L.joue && !doigts.size); der += dt; if (etat === 'film') L.apres(); else S.placeEtiquettes(der); if (etat === 'consult') Q.image(); };
   window.__pret = true; window.__etat = () => etat; window.__image = image; window.__jeu = jeu; window.__consult = consult; window.__film = (c, b, t) => { J.ferme(); etat = 'film'; $('accueil').hidden = true; const r = L.essai(c, b, t); S.dessine(0, false); L.apres(); return r; };

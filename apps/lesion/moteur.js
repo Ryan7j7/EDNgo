@@ -160,7 +160,7 @@ void main(){ vec2 q=(vUv-uC)*uAsp; float r=length(q); vec3 c=mix(uA,uB,smoothste
       this.P = this.prog(VS, FS, [...G, 'uCam', 'uKey', 'uFill', 'uRim', 'uCol', 'uCol2', 'uEmis', 'uPal', 'uOp', 'uGlass', 'uSpec', 'uRimK', 'uMott', 'uPe', 'uMasque', 'uPeau', 'uFade', 'uFil', 'uLis']); this.I = this.prog(IVS, IFS, [...G, 'uInf', 'uKind', 'uId']); this.PP = this.prog(PVS, PFS, ['uVP', 'uScale', 'uEye']); this.BP = this.prog(BVS, BFS, ['uAsp', 'uC', 'uA', 'uB', 'uD']);
       this.vao0 = gl.createVertexArray(); this.cap = 6000; this.pP = new Float32Array(this.cap * 3); this.pC = new Float32Array(this.cap * 4); this.pS = new Float32Array(this.cap); this.pn = 0;
       this.pV = gl.createVertexArray(); gl.bindVertexArray(this.pV); this.pb = [3, 4, 1].map((s, i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, this.cap * s * 4, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, 0, 0); return b; }); gl.bindVertexArray(null);
-      this.bg = [E.hex('#1a2a45'), E.hex('#0b1322'), E.hex('#04070c')]; this.rim = E.hex('#a9cdf7'); this.J = new Float32Array(NJ * 12); this.bo = new Float32Array(8); this.bd = new Float32Array(6);
+      this.bg = [E.hex('#1d3c48'), E.hex('#0f2029'), E.hex('#081217')]; this.rim = E.hex('#a9cdf7'); this.J = new Float32Array(NJ * 12); this.bo = new Float32Array(8); this.bd = new Float32Array(6);
     }
     prog(vs, fs, names) {
       const gl = this.gl, c = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; }, p = gl.createProgram();
