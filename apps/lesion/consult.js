@@ -15,7 +15,7 @@ window.makeConsult = (S, U, J) => {
   const VER = window.VF ? ['cas.js', 'patients.js', 'patients2.js'].map(f => VF[f]).join('-') : '', EN_COURS = ['parler', 'examiner', 'raisonner', 'explorer', 'traiter'];
   const gardeCours = () => { if (actif && P && D && EN_COURS.includes(onglet)) U.garde('cours', { id: P.id, niv: J.niveau(), ver: VER, onglet, D: { ...D, tt: [...D.tt] } }); }, oublieCours = () => U.garde('cours', null);
   const cours = () => { const x = U.lit('cours', null); return x && x.D && x.ver === VER && x.niv === J.niveau() && dispo().some(p => p.id === x.id) ? x : null; };
-  function reprend() { const x = cours(); if (!x) return versListe(); commence(x.id); D = { ...neuf(), ...x.D, tt: new Set(x.D.tt) }; horloge(); va(EN_COURS.includes(x.onglet) ? x.onglet : 'parler'); if (D.fini) relecture(); }
+  function reprend() { const x = cours(); if (!x) return versListe(); commence(x.id); D = { ...neuf(), ...x.D, tt: new Set(x.D.tt) }; for (const k in D.t) if (!K.TS[k]) delete D.t[k]; horloge(); va(EN_COURS.includes(x.onglet) ? x.onglet : 'parler'); if (D.fini) relecture(); }
   const aideEx = { F: C.aide.F, Rf: C.aide.Rf, derm: C.aide.derm, nerf: C.aide.nerf, sous: C.aide.sous, long: C.aide.long, ou: C.aide.ou };
   function examenDe(p) { const c = p.c || 'G'; if (p.sain) { const z = C.vide(); return z; } const x = C.examen(p.l, c); if (p.ex) p.ex(x, c, autre(c), aideEx); return x; }
 
@@ -37,7 +37,7 @@ window.makeConsult = (S, U, J) => {
     marche: () => { const [ty, c] = e.marche; const x = { normale: ['Normale, talons et pointes tenus.', 0], steppage: [c === '2' ? 'Steppage des deux côtés.' : `Steppage ${c === 'G' ? 'gauche' : 'droit'} : le pied accroche.`, 1], fauchage: [`Fauche ${a2(c)}.`, 1], traine: [`Traîne la jambe ${cote(c)}.`, 1], spastique: ['Raide, à petits pas, les pieds frottent.', 1], ataxique: ['Talonne, pieds écartés, regarde le sol.', 1], dandinante: ['Dandinante, le bassin bascule.', 1], impossible: ['Impossible.', 1] }[ty]; const pt = faibles('D', ['piedP']) < 5 || faibles('G', ['piedP']) < 5; return ty === 'normale' && pt ? ['Ne tient pas sur la pointe ' + dec(e.f.piedP.G < 5, e.f.piedP.D < 5) + '.', 1] : ty === 'normale' && (e.f.piedR.G < 5 || e.f.piedR.D < 5) ? ['Talons tenus avec difficulté.', 1] : x; },
     visage: () => { const w = e.vis || {}; if (w.cen) return [`Paralysie faciale centrale ${w.cen === 'G' ? 'gauche' : 'droite'}.`, 1]; if (w.per) return [`Paralysie faciale périphérique ${w.per === 'G' ? 'gauche' : 'droite'}.`, 1]; if (w.deux) return ['Paralysie faciale des deux côtés.', 1]; if (w.horner) return [`Claude Bernard-Horner ${w.horner === 'G' ? 'gauche' : 'droit'}.`, 1]; if (w.ptosis) return [`Ptosis ${w.ptosis === 'G' ? 'gauche' : 'droit'}, pupilles normales.`, 1]; return [K.TS.visage[1], 0]; }
   };
-  const val = k => P.ob && P.ob[k] ? P.ob[k] : AUTO[k] ? AUTO[k]() : [K.TS[k][1], 0];
+  const val = k => P.ob && P.ob[k] ? P.ob[k] : AUTO[k] ? AUTO[k]() : [(K.TS[k] || ['', ''])[1], 0];
   const DR = { n: 'Normal', v: 'Vif', a: 'Aboli' }, DP = { f: 'Flexion', e: 'Babinski', i: 'Indifférent' };
   const surc = n => e.fat ? '5 puis 3' : String(n), malF = m => e.fat || e.f[m].G < 5 || e.f[m].D < 5, vR = (r, c) => r === 'plantaire' ? DP[e.p[c]] : DR[e.r[r][c]], malR = (r, c) => r === 'plantaire' ? e.p[c] !== 'f' : e.r[r][c] !== 'n';
   const rep = k => P.q[k] ? P.q[k] : [(femme() && K.QS[k][3]) || K.QS[k][2], 0];
@@ -305,7 +305,7 @@ window.makeConsult = (S, U, J) => {
   function buste(on) { for (const n of ['haut', 'carre']) if (S.O[n]) S.O[n].put({ op: on ? 1 : 0 }); }
 
   /* ---------- gestes sur la scène, appelés par main.js ---------- */
-  const saisit = (x, y) => actif && enCours === 'pique' && !!S.rayon(x, y, ['peau', 'short']), frotte = (x, y) => { const r = X.pique(x, y); if (!r) return; D.t.pique0 = 1; dit({ t: r.ok ? 'Sentie.' : 'Non sentie.', cl: r.ok ? 'aide' : 'aide mal' }); };
+  const saisit = (x, y) => actif && enCours === 'pique' && !!S.rayon(x, y, ['peau', 'short']), frotte = (x, y) => { const r = X.pique(x, y); if (!r) return; dit({ t: r.ok ? 'Sentie.' : 'Non sentie.', cl: r.ok ? 'aide' : 'aide mal' }); };
   function ouvre() { actif = true; X.ech = 1.1; $('cs').hidden = false; versListe(); place(); }
   function ferme() { if (!actif) return; actif = false; X.ech = 1; ++jet; X.stop(); X.assieds(); fermeDoc(); dit(null); $('cs').hidden = true; reg = null; P = null; S.O.masse.put({ op: 0 }); buste(false); S.allure('clair', 'brun'); }
   // retour : ferme d'abord le document, puis le patient, puis la file
